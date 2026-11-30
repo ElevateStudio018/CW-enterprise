@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getToken, setToken, verifyToken } from "@/lib/admin/github";
 
 export interface Profile {
@@ -26,7 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [status, setStatus] = useState<AuthState["status"]>("loading");
 
+  // Bumped by signIn/signOut so a check of the previously stored key that finishes later (for example while a
+  // login link signs in during "loading") cannot overwrite the new state or clear the new key.
+  const generation = useRef(0);
+
   const check = useCallback(async () => {
+    const started = generation.current;
     const token = getToken();
     if (!token) {
       setProfile(null);
@@ -35,9 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const name = await verifyToken(token);
+      if (generation.current !== started) return;
       setProfile({ id: "github", email: "", role: "admin", fullName: name });
       setStatus("signed-in");
     } catch {
+      if (generation.current !== started) return;
       setToken(null);
       setProfile(null);
       setStatus("signed-out");
@@ -51,12 +58,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (key: string) => {
     const token = key.trim();
     const name = await verifyToken(token);
+    generation.current += 1;
     setToken(token);
     setProfile({ id: "github", email: "", role: "admin", fullName: name });
     setStatus("signed-in");
   }, []);
 
   const signOut = useCallback(async () => {
+    generation.current += 1;
     setToken(null);
     setProfile(null);
     setStatus("signed-out");

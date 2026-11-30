@@ -22,6 +22,26 @@ function LoginForm() {
     if (status === "signed-in") router.replace(destination);
   }, [status, destination, router]);
 
+  // Login link sent by text message: /admin/login/#nyckel=… The part after # never reaches any server, so the key
+  // stays out of server logs. It is removed from the address bar at once so it is not left in the history.
+  useEffect(() => {
+    const match = window.location.hash.match(/(?:^#|&)nyckel=([^&]+)/);
+    if (!match) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    let linkKey = "";
+    try {
+      linkKey = decodeURIComponent(match[1]).trim();
+    } catch {
+      linkKey = match[1].trim();
+    }
+    if (!linkKey) return;
+    setBusy(true);
+    signIn(linkKey).catch((problem) => {
+      setError(problem instanceof Error && problem.message ? problem.message : "Länken fungerade inte. Klistra in nyckeln i stället.");
+      setBusy(false);
+    });
+  }, [signIn]);
+
   async function handleLogin(event: FormEvent) {
     event.preventDefault();
     setError("");

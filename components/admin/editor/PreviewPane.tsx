@@ -130,7 +130,7 @@ export function PreviewPane({
               type="button"
               aria-pressed={device === id}
               onClick={() => setDevice(id)}
-              className={`flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin ${
+              className={`flex min-h-11 items-center gap-1.5 sm:min-h-9 rounded-lg px-3 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin ${
                 device === id ? "bg-white text-admin-ink shadow-sm" : "text-admin-muted hover:text-admin-ink"
               }`}
             >
@@ -144,7 +144,7 @@ export function PreviewPane({
           onClick={() => setFullscreen(!fullscreen)}
           aria-pressed={fullscreen}
           title={fullscreen ? "Tillbaka till redigeringen (Esc)" : "Visa hemsidan i helskärm och redigera direkt på den"}
-          className="flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-admin-muted transition hover:bg-stone-100 hover:text-admin-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
+          className="flex min-h-11 items-center gap-1.5 sm:min-h-9 rounded-lg px-3 text-[13px] font-semibold text-admin-muted transition hover:bg-stone-100 hover:text-admin-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
         >
           {fullscreen ? <Minimize2 aria-hidden="true" className="h-4 w-4" /> : <Maximize2 aria-hidden="true" className="h-4 w-4" />}
           <span className="hidden sm:inline">{fullscreen ? "Stäng helskärm" : "Helskärm"}</span>

@@ -4,7 +4,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttri
 
 // 16px on phones: smaller text makes the iPhone zoom in on every field.
 const control =
-  "w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[16px] text-admin-ink ring-1 ring-inset ring-admin-line placeholder:text-stone-400 transition hover:ring-stone-300 focus:outline-none focus:ring-2 focus:ring-admin disabled:bg-stone-50 disabled:text-admin-muted sm:text-[15px]";
+  "min-h-11 w-full rounded-xl border-0 bg-white px-3.5 py-2.5 sm:min-h-10 text-[16px] text-admin-ink ring-1 ring-inset ring-admin-line placeholder:text-stone-400 transition hover:ring-stone-300 focus:outline-none focus:ring-2 focus:ring-admin disabled:bg-stone-50 disabled:text-admin-muted sm:text-[15px]";
 
 interface FieldShellProps {
   label: string;

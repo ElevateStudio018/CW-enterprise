@@ -93,7 +93,7 @@ export function SortableList<T extends { id: string }>({
                     move(item.id, 1);
                   }
                 }}
-                className="flex h-11 w-8 cursor-grab touch-none items-center justify-center rounded-lg text-stone-300 hover:bg-stone-100 hover:text-admin-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin active:cursor-grabbing"
+                className="flex h-11 w-9 cursor-grab sm:w-8 touch-none items-center justify-center rounded-lg text-stone-300 hover:bg-stone-100 hover:text-admin-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin active:cursor-grabbing"
               >
                 <GripVertical aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -103,7 +103,7 @@ export function SortableList<T extends { id: string }>({
                   aria-label="Flytta upp"
                   disabled={index === 0}
                   onClick={() => move(item.id, -1)}
-                  className="flex h-[22px] w-7 items-center justify-center rounded text-stone-400 hover:text-admin-ink disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
+                  className="flex h-10 w-10 items-center sm:h-[22px] sm:w-7 justify-center rounded text-stone-400 hover:text-admin-ink disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
                 >
                   <ChevronUp aria-hidden="true" className="h-4 w-4" />
                 </button>
@@ -112,7 +112,7 @@ export function SortableList<T extends { id: string }>({
                   aria-label="Flytta ner"
                   disabled={index === shown.length - 1}
                   onClick={() => move(item.id, 1)}
-                  className="flex h-[22px] w-7 items-center justify-center rounded text-stone-400 hover:text-admin-ink disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
+                  className="flex h-10 w-10 items-center sm:h-[22px] sm:w-7 justify-center rounded text-stone-400 hover:text-admin-ink disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
                 >
                   <ChevronDown aria-hidden="true" className="h-4 w-4" />
                 </button>
