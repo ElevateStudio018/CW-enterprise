@@ -627,8 +627,8 @@
       "vatrum": {
         "name": "Våtrumsbehörighet",
         "issuer": "Byggkeramikrådet",
-        "validUntil": "",
         "description": "Västkust Bygg & Montage är utbildade hos Byggkeramikrådet och arbetar efter branschreglerna för våtrum, BBV. Efter varje våtrumsprojekt lämnas ett kvalitetsdokument.",
+        "validUntil": "",
         "image": {
           "src": "/photos/badge-vatrum.png",
           "variants": [],
@@ -638,8 +638,8 @@
       "id06": {
         "name": "ID06",
         "issuer": "",
-        "validUntil": "",
         "description": "Närvaroregistrering på arbetsplatsen, digitala utbildningsbevis och behörighetskontroll.",
+        "validUntil": "",
         "image": {
           "src": "/photos/badge-id06.png",
           "variants": [],
@@ -649,15 +649,15 @@
       "bas": {
         "name": "BAS P och BAS U",
         "issuer": "",
-        "validUntil": "",
         "description": "Utbildade byggarbetsmiljösamordnare för planering och projektering (BAS P) och för utförande (BAS U).",
+        "validUntil": "",
         "image": null
       },
       "forsakring": {
         "name": "Allrisk- och ansvarsförsäkring",
         "issuer": "Länsförsäkringar",
-        "validUntil": "",
         "description": "Allrisk- och ansvarsförsäkring genom Länsförsäkringar.",
+        "validUntil": "",
         "image": {
           "src": "/photos/badge-lf.png",
           "variants": [],
@@ -667,8 +667,8 @@
       "fora": {
         "name": "Kollektivavtalade försäkringar",
         "issuer": "Fora",
-        "validUntil": "",
         "description": "De anställda omfattas av kollektivavtalade försäkringar genom Fora.",
+        "validUntil": "",
         "image": {
           "src": "/photos/badge-fora.png",
           "variants": [],
@@ -707,7 +707,7 @@
               "anchor": "",
               "label": "",
               "eyebrow": "",
-              "heading": "Leder, utvecklar och förvaltar dina projekt!",
+              "heading": "Leder, utvecklar och förvaltar dina projekt.",
               "text": "Management consulting, förvaltning av fastigheter och byggtjänster genom vårt helägda dotterbolag Västkust Bygg & Montage AB.",
               "image": {
                 "src": "/photos/fjall.webp",
@@ -810,21 +810,21 @@
                 "items": {
                   "i1": {
                     "title": "Proof of Concept för nytt ERP-system",
+                    "text": "Projektledare för Proof of Concept för nytt ERP-system för alla europeiska affärsenheter inom Logisnext Mitsubishi Forklift Trucks Europe.",
                     "start": "2023-11",
-                    "end": "2024-04",
-                    "text": "Projektledare för Proof of Concept för nytt ERP-system för alla europeiska affärsenheter inom Logisnext Mitsubishi Forklift Trucks Europe."
+                    "end": "2024-04"
                   },
                   "i2": {
                     "title": "Utveckling och idrifttagande av CRM/CPQ-system",
+                    "text": "Projektledare för utveckling och idrifttagande av ett CRM/CPQ-system för alla europeiska affärsenheter inom Logisnext Mitsubishi Forklift Trucks Europe.",
                     "start": "2024-06",
-                    "end": "2025-05",
-                    "text": "Projektledare för utveckling och idrifttagande av ett CRM/CPQ-system för alla europeiska affärsenheter inom Logisnext Mitsubishi Forklift Trucks Europe."
+                    "end": "2025-05"
                   },
                   "i3": {
                     "title": "Analysfas inför nytt ERP-system (Microsoft Business Central)",
+                    "text": "Projektledare för analysfasen inför implementation av ett nytt ERP-system (Microsoft Business Central) för alla europeiska affärsenheter inom Logisnext Mitsubishi Forklift Trucks Europe.",
                     "start": "2025-06",
-                    "end": "2026-04",
-                    "text": "Projektledare för analysfasen inför implementation av ett nytt ERP-system (Microsoft Business Central) för alla europeiska affärsenheter inom Logisnext Mitsubishi Forklift Trucks Europe."
+                    "end": "2026-04"
                   }
                 }
               }
