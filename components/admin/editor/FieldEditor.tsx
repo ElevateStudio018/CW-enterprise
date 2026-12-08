@@ -10,6 +10,7 @@ import { ImagePicker } from "../images/ImagePicker";
 import { IconPicker } from "./IconPicker";
 import { ImageField } from "./ImageField";
 import { HrefField, LinkField } from "./LinkField";
+import { MonthField } from "./MonthField";
 import { NumberField } from "./NumberField";
 import { ParagraphsField } from "./ParagraphsField";
 import { SeoField } from "./SeoField";
@@ -109,6 +110,19 @@ export function FieldEditor({ spec, base, object, draft }: { spec: FieldSpec; ba
           hint={spec.hint}
         />
       );
+    case "month": {
+      const month = String(value ?? "");
+      const earliest = spec.notBefore ? String(object[spec.notBefore] ?? "") : "";
+      const warning =
+        !month && spec.emptyLabel === undefined
+          ? "Välj månad och år. Posten syns inte på hemsidan förrän startmånaden är vald."
+          : month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+            ? `”${month}” är ingen giltig månad. Välj månad och år igen.`
+            : month && earliest && month < earliest
+              ? "Slutmånaden ligger före startmånaden."
+              : undefined;
+      return <MonthField label={spec.label} value={month} onChange={set} hint={spec.hint} emptyLabel={spec.emptyLabel} warning={warning} />;
+    }
     case "icon":
       return <IconPicker label={spec.label} value={value as ContentIcon} onChange={set} hint={spec.hint} />;
     case "select":
@@ -235,7 +249,7 @@ export function CollectionEditor({
   }
 
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className={hideLegend ? "sr-only" : "mb-2 text-[14px] font-semibold text-admin-ink"}>
         {spec.label} <span className="font-normal text-admin-muted">({items.length})</span>
       </legend>

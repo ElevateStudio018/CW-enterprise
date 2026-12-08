@@ -17,7 +17,12 @@ function monthLabel(index: number): string {
 /** Assignments as bars on a month scale (a Gantt chart), with the years along the top. */
 export function TimelineSection({ section }: SectionProps<"timeline">) {
   const items = list(section.items)
-    .map((item) => ({ ...item, from: monthIndex(item.start), to: monthIndex(item.end) }))
+    .map((item) => {
+      const from = monthIndex(item.start);
+      const to = monthIndex(item.end);
+      // An end typed before the start would draw backwards: show the assignment as one month instead.
+      return { ...item, from, to: to !== null && from !== null && to < from ? from : to };
+    })
     .filter((item): item is typeof item & { from: number } => item.from !== null);
   const now = new Date().getFullYear() * 12 + new Date().getMonth();
   const first = Math.min(...items.map((item) => item.from));

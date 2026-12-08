@@ -27,6 +27,7 @@ function describeField(field: FieldSpec, indent = "    "): string {
     group: "object",
     slug: "address segment: lowercase a-z, 0-9 and hyphens",
     seo: "{title, description}",
+    month: field.emptyLabel !== undefined ? 'month "YYYY-MM", or "" for ongoing' : 'month "YYYY-MM"',
   };
   const kind = kinds[field.kind];
   const limits = [field.recommended ? `about ${field.recommended} characters` : "", field.min !== undefined ? `min ${field.min}` : "", field.max !== undefined ? `max ${field.max}` : ""]

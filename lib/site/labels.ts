@@ -24,7 +24,9 @@ export type FieldKind =
   /** The last part of a page's address. */
   | "slug"
   /** Title and description for search engines, with a preview of the search result. */
-  | "seo";
+  | "seo"
+  /** A month as "2025-06", picked from lists (see components/admin/editor/MonthField.tsx). */
+  | "month";
 
 export interface FieldSpec {
   key: string;
@@ -44,6 +46,10 @@ export interface FieldSpec {
   /** What kind of text a text field holds (the right keyboard on phones, checked as such). */
   input?: "email" | "url" | "tel";
   placeholder?: string;
+  /** For months: may be left empty (stored as ""), switched on with this text, e.g. "Pågår". */
+  emptyLabel?: string;
+  /** For months: the key of a month field in the same item this one must not be before. */
+  notBefore?: string;
   /** For numbers: the smallest and largest allowed. */
   min?: number;
   max?: number;
@@ -491,8 +497,8 @@ export const sectionFields: Record<SectionType, FieldSpec[]> = {
         fields: [
           { key: "title", label: "Rubrik", kind: "text", recommended: 70 },
           intro("text", "Text", 300),
-          { key: "start", label: "Start (ÅÅÅÅ-MM)", kind: "text", placeholder: "2025-06", hint: "Till exempel 2025-06 för juni 2025." },
-          { key: "end", label: "Slut (ÅÅÅÅ-MM)", kind: "text", placeholder: "2026-04", hint: "Samma format. Lämna tomt om det pågår." },
+          { key: "start", label: "Start", kind: "month", hint: "Månaden uppdraget började." },
+          { key: "end", label: "Slut", kind: "month", emptyLabel: "Pågår fortfarande", notBefore: "start", hint: "Månaden uppdraget avslutades." },
         ],
       },
     },

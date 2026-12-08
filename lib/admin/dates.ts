@@ -32,3 +32,9 @@ export function lastDays(count: number): string[] {
   for (let i = count - 1; i >= 0; i--) days.push(dayKey(new Date(Date.now() - i * 86_400_000)));
   return days;
 }
+
+/** This month as "2026-12" (the format of month fields such as a timeline post's start). */
+export function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
