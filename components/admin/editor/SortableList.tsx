@@ -61,16 +61,25 @@ export function SortableList<T extends { id: string }>({
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
+    // Followed on the whole window: moving the dragged row in the list can make the grip lose the pointer, and the
+    // drop must count wherever the finger or mouse is let go.
+    const move = (event: PointerEvent) => {
+      pointerY.current = event.clientY;
+      reorderRef.current(event.clientY);
+    };
+    const up = () => endRef.current();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     return () => {
       cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       pointerY.current = null;
     };
   }, [draggingId]);
-
-  function dragMove(event: React.PointerEvent) {
-    pointerY.current = event.clientY;
-    reorderAt(event.clientY);
-  }
+  const endRef = useRef<() => void>(() => {});
 
   reorderRef.current = reorderAt;
   function reorderAt(clientY: number) {
@@ -93,6 +102,7 @@ export function SortableList<T extends { id: string }>({
     if (next.join() !== order.join()) setOrder(next);
   }
 
+  endRef.current = endDrag;
   function endDrag() {
     if (draggingId && order && order.join() !== items.map((item) => item.id).join()) {
       onMove(order);
@@ -112,9 +122,6 @@ export function SortableList<T extends { id: string }>({
                 type="button"
                 aria-label="Dra för att flytta (eller använd piltangenterna)"
                 onPointerDown={(event) => startDrag(event, item.id)}
-                onPointerMove={dragMove}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowUp") {
                     event.preventDefault();

@@ -147,7 +147,7 @@ export function FieldEditor({ spec, base, object, draft }: { spec: FieldSpec; ba
             : month && earliest && month < earliest
               ? "Slutmånaden ligger före startmånaden."
               : undefined;
-      return <MonthField label={spec.label} value={month} onChange={set} hint={spec.hint} emptyLabel={spec.emptyLabel} warning={warning} />;
+      return <MonthField label={spec.label} value={month} onChange={set} hint={spec.hint} emptyLabel={spec.emptyLabel} warning={warning} notBefore={/^\d{4}-\d{2}$/.test(earliest) ? earliest : undefined} />;
     }
     case "icon":
       return <IconPicker label={spec.label} value={value as ContentIcon} onChange={set} hint={spec.hint} />;

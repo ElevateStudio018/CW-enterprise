@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, History, RotateCcw } from "lucide-react";
+import { Eye, History, RefreshCw, RotateCcw } from "lucide-react";
 import { Card, CardHeader } from "../ui/Card";
 import { AdminButton } from "../ui/Button";
 import { Badge } from "../ui/Badge";
@@ -36,19 +36,20 @@ export function VersionsTab() {
   const toast = useToast();
   const { pendingChanges, themeChanged, store } = useDraft();
   const [revisions, setRevisions] = useState<Revision[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState<{ revision: Revision; data: SiteData | null } | null>(null);
   const [restoring, setRestoring] = useState<Revision | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    setLoadFailed(null);
     try {
       const commits = await contentHistory(50);
       setRevisions(commits.map((c) => ({ ...c, label: labelFor(c.message) })));
     } catch (error) {
-      toast.error(errorMessage(error, "Historiken kunde inte hämtas."));
-      setRevisions([]);
+      setLoadFailed(errorMessage(error, "Historiken kunde inte hämtas."));
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -103,7 +104,15 @@ export function VersionsTab() {
         title="Versionshistorik"
         description="Varje publicering sparas som en version. Återställer du en gammal version blir den en ny version – inget i historiken försvinner."
       />
-      {revisions === null ? (
+      {loadFailed ? (
+        <div role="alert" className="rounded-2xl bg-amber-50 p-4 text-[15px] text-amber-950">
+          <p className="font-semibold">Historiken kunde inte hämtas</p>
+          <p className="mt-1">{loadFailed}</p>
+          <AdminButton className="mt-3" size="sm" icon={RefreshCw} onClick={() => void load()}>
+            Försök igen
+          </AdminButton>
+        </div>
+      ) : revisions === null ? (
         <SkeletonLines lines={6} />
       ) : revisions.length === 0 ? (
         <EmptyState icon={History} title="Ingen historik än" text="Versionerna dyker upp här när du publicerar." />

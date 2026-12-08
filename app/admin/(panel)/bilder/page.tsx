@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadErrorCard } from "@/components/admin/dashboard/LoadErrorCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ImagePlus, Images, Pencil, Replace, Trash2, TriangleAlert, UploadCloud } from "lucide-react";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -421,7 +422,9 @@ export default function ImagesPage() {
         />
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {status !== "ready" || !draft ? (
+        {status === "error" ? (
+          <LoadErrorCard />
+        ) : status !== "ready" || !draft ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4" role="status" aria-label="Laddar bilder">
             {Array.from({ length: 8 }, (_, i) => (
               <Skeleton key={i} className="aspect-[4/3] w-full rounded-2xl" />

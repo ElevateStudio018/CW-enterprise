@@ -23,6 +23,7 @@ export function MonthField({
   hint,
   emptyLabel,
   warning,
+  notBefore,
 }: {
   label: string;
   value: string;
@@ -32,6 +33,8 @@ export function MonthField({
   emptyLabel?: string;
   /** Shown in amber under the field, e.g. when the month is missing or before the start. */
   warning?: string;
+  /** The month this one may not be before ("YYYY-MM"): switching "ongoing" off starts no earlier. */
+  notBefore?: string;
 }) {
   const id = useId();
   const stored = split(value);
@@ -56,7 +59,7 @@ export function MonthField({
       <legend className="mb-1.5 text-[14px] font-semibold text-admin-ink">{label}</legend>
       {emptyLabel !== undefined && (
         <div className="mb-2">
-          <Switch label={emptyLabel} checked={empty} onChange={(on) => onChange(on ? "" : currentMonth())} />
+          <Switch label={emptyLabel} checked={empty} onChange={(on) => onChange(on ? "" : notBefore && notBefore > currentMonth() ? notBefore : currentMonth())} />
         </div>
       )}
       {!empty && (

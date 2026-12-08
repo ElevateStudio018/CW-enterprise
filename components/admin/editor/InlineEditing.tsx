@@ -130,7 +130,11 @@ export function InlineEditing({
       element.removeAttribute("contenteditable");
       element.removeAttribute("data-inline-editing");
       element.blur();
-      onEditingChange(false);
+      // Let the preview catch up only after this click is done: re-rendering at once (on mousedown) would replace the
+      // text being clicked next, and the click would never reach it.
+      setTimeout(() => {
+        if (!editingRef.current) onEditingChange(false);
+      }, 350);
     }
 
     function onClick(event: MouseEvent) {

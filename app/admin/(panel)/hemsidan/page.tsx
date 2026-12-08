@@ -64,6 +64,11 @@ function WebsiteEditor() {
     if (!sectionParam) return;
     setOpenSection(sectionParam);
     setActiveSection(sectionParam);
+    // And scrolls to it (on a phone it can be far down the list).
+    const timer = setTimeout(() => {
+      document.querySelector(`[data-sort-id="${CSS.escape(sectionParam)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 400);
+    return () => clearTimeout(timer);
   }, [sectionParam]);
 
   function navigate(changes: Record<string, string | null>) {
