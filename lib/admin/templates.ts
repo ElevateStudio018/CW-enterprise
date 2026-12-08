@@ -72,6 +72,8 @@ export function needsImage(type: SectionType): boolean {
 export function newSection(type: SectionType, image?: SiteImage): Section {
   const content = emptyItem(sectionFields[type], image);
   if (type === "map") content.zoom = 11;
+  // Kept in the content for older sites but not edited anywhere; it must still be there.
+  if (type === "services") content.cardLinkPrefix = "";
   return sectionSchema.parse({ type, hidden: true, anchor: "", label: "", ...content });
 }
 

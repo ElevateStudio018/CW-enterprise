@@ -37,7 +37,12 @@ export function NumberField({
   const parsed = decimals ? Number(text.replace(",", ".").trim()) : Number.parseInt(text.trim(), 10);
   const valid = text.trim() !== "" && Number.isFinite(parsed) && (decimals || /^-?\d+$/.test(text.trim()));
   const outside = valid && ((min !== undefined && parsed < min) || (max !== undefined && parsed > max));
-  const error = text.trim() === "" ? undefined : !valid ? "Skriv ett tal." : outside ? `Mellan ${min} och ${max}.` : undefined;
+  const error = text.trim() === "" ? "Skriv ett tal." : !valid ? "Skriv ett tal." : outside
+          ? min !== undefined && max !== undefined
+            ? `Mellan ${min.toLocaleString("sv-SE")} och ${max.toLocaleString("sv-SE")}.`
+            : min !== undefined
+              ? `Minst ${min.toLocaleString("sv-SE")}.`
+              : `Högst ${max!.toLocaleString("sv-SE")}.` : undefined;
 
   return (
     <TextField

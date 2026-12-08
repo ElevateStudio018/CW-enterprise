@@ -43,7 +43,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[400] flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end sm:px-6">
+      {/* On a phone a dialog is a sheet from the bottom with its buttons there, so while one is open the messages show at the top. */}
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-4 z-[400] flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end sm:px-6 max-sm:[body:has([aria-modal=true])_&]:bottom-auto max-sm:[body:has([aria-modal=true])_&]:top-3"
+      >
         {toasts.map((toast) => {
           const Icon = icons[toast.tone];
           return (

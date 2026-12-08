@@ -34,13 +34,17 @@ export function SlugField({
   /** An address made from the page's name, offered with one tap. */
   suggestion?: string;
 }) {
-  const error = !value ? "Ange en adress." : taken.includes(value) ? "Adressen används redan av en annan sida." : undefined;
+  const error = !value ? "Ange en adress." : taken.includes(value) ? "Adressen används redan av en annan sida. Välj en annan – annars går det inte att publicera." : undefined;
   return (
     <div>
       <TextField
         label={label}
         value={value}
         onChange={(text) => onChange(toSlug(text))}
+        onBlur={() => {
+          const trimmed = value.replace(/-+$/, "");
+          if (trimmed !== value && trimmed) onChange(trimmed);
+        }}
         error={error}
         hint={hint}
         autoCapitalize="none"

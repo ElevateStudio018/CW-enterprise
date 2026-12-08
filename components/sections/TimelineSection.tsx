@@ -6,7 +6,8 @@ const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "
 
 /** "2025-06" as a month number counted from year 0, or null when empty. */
 function monthIndex(value: string): number | null {
-  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  // The same months the publish check accepts (01–12); anything else is treated as not filled in.
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
   return match ? Number(match[1]) * 12 + Number(match[2]) - 1 : null;
 }
 
@@ -16,17 +17,19 @@ function monthLabel(index: number): string {
 
 /** Assignments as bars on a month scale (a Gantt chart), with the years along the top. */
 export function TimelineSection({ section }: SectionProps<"timeline">) {
+  const now = new Date().getFullYear() * 12 + new Date().getMonth();
   const items = list(section.items)
     .map((item) => {
       const from = monthIndex(item.start);
       const to = monthIndex(item.end);
-      // An end typed before the start would draw backwards: show the assignment as one month instead.
-      return { ...item, from, to: to !== null && from !== null && to < from ? from : to };
+      // An end typed before the start would draw backwards: show the assignment as one month instead. An ongoing
+      // assignment runs until now, or is one month long if it has not started yet.
+      const until = to !== null ? to : Math.max(now, from ?? now);
+      return { ...item, from, to, until: from !== null && until < from ? from : until };
     })
     .filter((item): item is typeof item & { from: number } => item.from !== null);
-  const now = new Date().getFullYear() * 12 + new Date().getMonth();
   const first = Math.min(...items.map((item) => item.from));
-  const last = Math.max(...items.map((item) => item.to ?? now));
+  const last = Math.max(...items.map((item) => item.until));
   const span = items.length ? last - first + 1 : 0;
 
   const years: { year: number; start: number; length: number }[] = [];
@@ -53,12 +56,12 @@ export function TimelineSection({ section }: SectionProps<"timeline">) {
                 <li
                   key={item.id}
                   className="gantt-bar"
-                  style={{ gridColumn: `${item.from - first + 1} / ${(item.to ?? now) - first + 2}`, gridRow: row + 2 }}
+                  style={{ gridColumn: `${item.from - first + 1} / ${item.until - first + 2}`, gridRow: row + 2 }}
                 >
                   <b>{item.title}</b>
                   {item.text && <span className="gantt-text">{item.text}</span>}
                   <small>
-                    {monthLabel(item.from)} – {item.to !== null ? monthLabel(item.to) : "pågår"}
+                    {monthLabel(item.from)} – {item.to !== null ? monthLabel(Math.max(item.to, item.from)) : item.from > now ? "tillsvidare" : "pågår"}
                   </small>
                 </li>
               ))}

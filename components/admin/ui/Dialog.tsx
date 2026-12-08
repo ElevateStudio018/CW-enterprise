@@ -15,6 +15,7 @@ export function Dialog({
   children,
   footer,
   size = "md",
+  closeDisabled = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -23,12 +24,14 @@ export function Dialog({
   children?: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
+  /** While something must finish first (an upload), Escape, the cross and the backdrop do not close the dialog. */
+  closeDisabled?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const returnTo = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  onCloseRef.current = closeDisabled ? () => {} : onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -72,14 +75,15 @@ export function Dialog({
 
   // Rendered at the end of <body>, so nothing on the page (an animation, a transform) can shift or clip it.
   return createPortal(
-    <div className="fixed inset-0 z-[300] flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6" role="presentation">
-      <div className="admin-fade fixed inset-0 bg-stone-950/40 backdrop-blur-[2px]" aria-hidden="true" onMouseDown={onClose} />
+    // Never wider than the screen, even if something on the page behind has made the page wider.
+    <div className="fixed inset-0 z-[300] flex max-w-[100vw] items-end justify-center overflow-y-auto overflow-x-hidden p-0 sm:items-center sm:p-6" role="presentation">
+      <div className="admin-fade fixed inset-0 bg-stone-950/40 backdrop-blur-[2px]" aria-hidden="true" onMouseDown={() => onCloseRef.current()} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`admin-rise relative flex max-h-[92svh] w-full ${width} flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl`}
+        className={`admin-rise relative flex max-h-[92svh] w-full min-w-0 ${width} flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl`}
       >
         <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5 sm:px-6 sm:pt-6">
           <div>
@@ -90,14 +94,15 @@ export function Dialog({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onCloseRef.current()}
+            disabled={closeDisabled}
             aria-label="Stäng"
-            className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-admin-muted hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
+            className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-admin-muted hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6">{children}</div>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-5 sm:px-6">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-admin-line px-5 py-4 sm:px-6">{footer}</div>}
       </div>
     </div>,

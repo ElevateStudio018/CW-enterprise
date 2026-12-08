@@ -7,7 +7,7 @@ export type DeployPhase = "idle" | "updating" | "live" | "failed" | "not_configu
 
 /**
  * Whether the public site has caught up with the published version: the build writes the version it was made from
- * to site-version.json, which this asks for until it matches (or ten minutes have passed).
+ * to site-version.json, which this asks for until it matches (after ten minutes it reports the update as failed, but keeps checking now and then).
  */
 export function useDeployStatus(publishedVersion: number): { phase: DeployPhase; liveVersion: number | null } {
   const [liveVersion, setLiveVersion] = useState<number | null>(null);
@@ -15,6 +15,7 @@ export function useDeployStatus(publishedVersion: number): { phase: DeployPhase;
 
   useEffect(() => {
     if (!publishedVersion) return;
+    setDeployState("idle");
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     const started = Date.now();
@@ -32,7 +33,10 @@ export function useDeployStatus(publishedVersion: number): { phase: DeployPhase;
       }
       // Publishing commits to GitHub, which starts the build by itself.
       if (!stopped) setDeployState("started");
-      if (!stopped && Date.now() - started < 10 * 60_000) timer = setTimeout(check, 8000);
+      if (stopped) return;
+      // Ten minutes without the new version: the build has failed or is stuck. Keep looking now and then, quietly.
+      if (Date.now() - started >= 10 * 60_000) setDeployState("failed");
+      timer = setTimeout(check, Date.now() - started < 10 * 60_000 ? 8000 : 60_000);
     }
     void check();
     return () => {

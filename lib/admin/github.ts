@@ -44,7 +44,15 @@ function swedish(status: number, fallback: string): string {
   return fallback;
 }
 
+/** Removes spaces and invisible characters that copy-paste from messages and notes can add to a key. */
+export function cleanKey(key: string): string {
+  return key.replace(/[\s\u200B-\u200D\u2060\uFEFF\u00AD]/g, "");
+}
+
 export async function gh<T = any>(path: string, init: RequestInit = {}, token = getToken()): Promise<T> {
+  // A key with characters outside Latin-1 cannot be sent in a header at all (fetch throws a TypeError, which would
+  // otherwise read as "no connection"). It can never be a valid key.
+  if (token && /[^\x21-\x7E]/.test(token)) throw new GitHubError("Nyckeln stämmer inte. Kontrollera att du klistrat in hela nyckeln.", 401);
   let response: Response;
   try {
     response = await fetch(`${API}${path}`, {
@@ -113,33 +121,52 @@ export async function readFile(path: string, ref?: string): Promise<{ text: stri
 
 /**
  * Commits several files at once on the branch (one commit, one rebuild). Text files are given as strings, binary files
- * as base64. Fails with 409 if the branch moved past `expectedHead` (someone else committed meanwhile).
+ * as base64, and `remove: true` deletes a file. Fails with 409 if the branch moved past `expectedHead` (someone else
+ * committed meanwhile). Without `expectedHead` the files do not depend on what else is on the branch (an uploaded image),
+ * so if another commit lands between reading the branch and moving it, the commit is simply rebuilt on top of it.
  */
 export async function commitFiles(
-  files: { path: string; text?: string; base64?: string }[],
+  files: { path: string; text?: string; base64?: string; remove?: boolean }[],
   message: string,
   expectedHead?: string
 ): Promise<string> {
-  const ref = await gh<{ object: { sha: string } }>(`${repoPath()}/git/ref/heads/${encodeURIComponent(branch)}`);
-  const head = ref.object.sha;
-  if (expectedHead && expectedHead !== head) throw new GitHubError(swedish(409, ""), 409);
-  const commit = await gh<{ tree: { sha: string } }>(`${repoPath()}/git/commits/${head}`);
-  const tree = await Promise.all(
+  // Blobs do not depend on the branch, so they are made once and reused if the commit has to be rebuilt.
+  const blobs = await Promise.all(
     files.map(async (file) => {
+      if (file.remove) return null;
       const blob = await gh<{ sha: string }>(`${repoPath()}/git/blobs`, {
         method: "POST",
         body: JSON.stringify(file.base64 !== undefined ? { content: file.base64, encoding: "base64" } : { content: encodeBase64(file.text ?? ""), encoding: "base64" }),
       });
-      return { path: file.path, mode: "100644", type: "blob", sha: blob.sha };
+      return blob.sha;
     })
   );
-  const newTree = await gh<{ sha: string }>(`${repoPath()}/git/trees`, { method: "POST", body: JSON.stringify({ base_tree: commit.tree.sha, tree }) });
-  const newCommit = await gh<{ sha: string }>(`${repoPath()}/git/commits`, {
-    method: "POST",
-    body: JSON.stringify({ message, tree: newTree.sha, parents: [head] }),
-  });
-  await gh(`${repoPath()}/git/refs/heads/${encodeURIComponent(branch)}`, { method: "PATCH", body: JSON.stringify({ sha: newCommit.sha }) });
-  return newCommit.sha;
+  for (let attempt = 0; ; attempt++) {
+    const head = await headSha();
+    if (expectedHead && expectedHead !== head) throw new GitHubError(swedish(409, ""), 409);
+    const commit = await gh<{ tree: { sha: string } }>(`${repoPath()}/git/commits/${head}`);
+    let tree = files.map((file, i) => ({ path: file.path, mode: "100644", type: "blob", sha: blobs[i] }));
+    if (files.some((file) => file.remove)) {
+      // Deleting a path that is not in the tree is an error on GitHub, so only delete what is still there.
+      const existing = await gh<{ tree: { path: string }[] }>(`${repoPath()}/git/trees/${commit.tree.sha}?recursive=1`);
+      const paths = new Set(existing.tree.map((entry) => entry.path));
+      tree = tree.filter((entry) => entry.sha !== null || paths.has(entry.path));
+    }
+    const newTree = await gh<{ sha: string }>(`${repoPath()}/git/trees`, { method: "POST", body: JSON.stringify({ base_tree: commit.tree.sha, tree }) });
+    const newCommit = await gh<{ sha: string }>(`${repoPath()}/git/commits`, {
+      method: "POST",
+      body: JSON.stringify({ message, tree: newTree.sha, parents: [head] }),
+    });
+    try {
+      await gh(`${repoPath()}/git/refs/heads/${encodeURIComponent(branch)}`, { method: "PATCH", body: JSON.stringify({ sha: newCommit.sha }) });
+      return newCommit.sha;
+    } catch (error) {
+      // 422: the branch moved (not a fast-forward). With an expected head that is a real conflict.
+      if (!(error instanceof GitHubError) || error.status !== 422) throw error;
+      if (expectedHead) throw new GitHubError(swedish(409, ""), 409);
+      if (attempt >= 3) throw new GitHubError("Någon annan ändrade hemsidan samtidigt. Försök igen.", 409);
+    }
+  }
 }
 
 /** The newest commit on the branch (to know whether someone else published in between). */
@@ -175,10 +202,22 @@ export async function listFolder(path: string): Promise<{ name: string; path: st
 
 /** Removes files in one commit. */
 export async function deleteFiles(paths: string[], message: string): Promise<void> {
-  const ref = await gh<{ object: { sha: string } }>(`${repoPath()}/git/ref/heads/${encodeURIComponent(branch)}`);
-  const commit = await gh<{ tree: { sha: string } }>(`${repoPath()}/git/commits/${ref.object.sha}`);
-  const tree = paths.map((path) => ({ path, mode: "100644", type: "blob", sha: null }));
-  const newTree = await gh<{ sha: string }>(`${repoPath()}/git/trees`, { method: "POST", body: JSON.stringify({ base_tree: commit.tree.sha, tree }) });
-  const newCommit = await gh<{ sha: string }>(`${repoPath()}/git/commits`, { method: "POST", body: JSON.stringify({ message, tree: newTree.sha, parents: [ref.object.sha] }) });
-  await gh(`${repoPath()}/git/refs/heads/${encodeURIComponent(branch)}`, { method: "PATCH", body: JSON.stringify({ sha: newCommit.sha }) });
+  await commitFiles(paths.map((path) => ({ path, remove: true })), message);
+}
+
+/** A text file's content by its blob sha (an older version of a file, e.g. the content a draft was built on). */
+export async function readBlob(sha: string): Promise<string> {
+  const blob = await gh<{ content: string }>(`${repoPath()}/git/blobs/${sha}`);
+  return decodeBase64(blob.content);
+}
+
+/** The sha GitHub gives a file with this text (git's blob hash), without asking GitHub. */
+export async function blobSha(text: string): Promise<string> {
+  const body = new TextEncoder().encode(text);
+  const header = new TextEncoder().encode(`blob ${body.length}\0`);
+  const bytes = new Uint8Array(header.length + body.length);
+  bytes.set(header);
+  bytes.set(body, header.length);
+  const digest = await crypto.subtle.digest("SHA-1", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }

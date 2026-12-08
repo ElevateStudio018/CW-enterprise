@@ -69,7 +69,7 @@ export function PageEditor({
     ]);
     setRemoving(null);
     if (openSection === section.id) onOpenSection(null);
-    toast.info("Sektionen är borttagen. Tryck Ångra om det blev fel.");
+    toast.info("Sektionen är borttagen.", { label: "Ångra", onClick: () => store.undo() });
   }
 
   return (

@@ -2,7 +2,8 @@
 
 // Click-to-edit inside the preview frame. The site's components carry no edit markers; instead a clicked element is
 // matched to the draft by its text: the deepest element (from the click up to its section) whose text equals a text in
-// the draft. Texts in the clicked section come first, then the site-wide ones (company, menu, footer, buttons). A
+// the draft. Texts in the clicked section come first, then the site-wide ones (company, menu, footer, buttons). A text
+// found in more than one field is not offered, since the wrong field would change. A
 // matched text becomes editable in place and every keystroke is sent to the editor, which saves it to the draft like a
 // field in the side panel. A click anywhere else in a section opens that section in the side panel.
 import { useEffect, useRef } from "react";
@@ -64,10 +65,11 @@ function match(element: HTMLElement, site: SiteData, pageId: string | undefined)
     for (const group of groups) {
       const hits = group.filter((candidate) => normalize(candidate.value) === text);
       if (hits.length === 0) continue;
-      // The same text more than once: pair the n-th such element on the page with the n-th such text in the draft.
-      const same = Array.from(document.querySelectorAll<HTMLElement>(node.tagName)).filter((other) => normalize(other.textContent ?? "") === text);
-      const hit = hits[Math.min(Math.max(0, same.indexOf(node)), hits.length - 1)];
-      return { element: node, path: hit.path, value: hit.value };
+      // The same text in more than one field (the company name as logo, page title and form option; "Kontakt" in the
+      // menu and the footer): there is no telling which one this element shows, and guessing changes the wrong field.
+      // Such texts are edited in the side panel instead.
+      if (hits.length > 1) return null;
+      return { element: node, path: hits[0].path, value: hits[0].value };
     }
   }
   return null;

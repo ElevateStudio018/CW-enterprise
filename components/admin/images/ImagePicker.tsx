@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Images, UploadCloud } from "lucide-react";
+import { ImagePlus, Images, TriangleAlert, UploadCloud } from "lucide-react";
 import { Dialog } from "../ui/Dialog";
 import { AdminButton } from "../ui/Button";
 import { TextArea } from "../ui/Field";
@@ -15,9 +15,10 @@ import {
   checkFile,
   decode,
   listImages,
+  minWidthForUsage,
+  rowThumbnail,
   toSiteImage,
   uploadImage,
-  publicUrl,
   type AspectId,
   type CropRect,
   type ImageRow,
@@ -63,6 +64,16 @@ export function ImagePicker({
   const [dragging, setDragging] = useState(false);
   const [library, setLibrary] = useState<ImageRow[] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const altRef = useRef<HTMLDivElement>(null);
+  // An upload that finishes after the picker has gone (the page was left) is not applied anywhere.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const uploading = progress !== null;
 
   useEffect(() => {
     if (!open) return;
@@ -103,6 +114,10 @@ export function ImagePicker({
     if (!pending || !crop) return;
     if (!alt.trim() && usage !== "favicon") {
       setAltError("Beskriv kort vad bilden visar – det behövs för synskadade och för Google.");
+      // On a phone the field is far below the picture: bring it into view so the message is seen.
+      const field = altRef.current;
+      field?.scrollIntoView({ behavior: "smooth", block: "center" });
+      field?.querySelector("textarea")?.focus({ preventScroll: true });
       return;
     }
     setProgress([0, 1]);
@@ -116,12 +131,14 @@ export function ImagePicker({
         usage: usage ?? "free",
         onProgress: (done, total) => setProgress([done, total]),
       });
+      if (!alive.current) return;
       onSelect(toSiteImage(row));
       toast.success("Bilden är uppladdad.");
+      setProgress(null);
       onClose();
     } catch (error) {
       toast.error(errorMessage(error, "Bilden kunde inte laddas upp. Försök igen."));
-      setProgress(null);
+      if (alive.current) setProgress(null);
     }
   }
 
@@ -129,18 +146,19 @@ export function ImagePicker({
     <Dialog
       open={open}
       onClose={onClose}
+      closeDisabled={uploading}
       title={title}
       size="lg"
       footer={
         pending ? (
           <>
-            <AdminButton variant="ghost" onClick={() => setPending(null)} disabled={progress !== null}>
+            <AdminButton variant="ghost" onClick={() => setPending(null)} disabled={uploading}>
               Välj en annan bild
             </AdminButton>
             <AdminButton
               variant="primary"
               onClick={() => void save()}
-              busy={progress !== null}
+              busy={uploading}
               busyLabel={progress ? `Laddar upp ${progress[0]} av ${progress[1]}…` : "Laddar upp…"}
             >
               Använd bilden
@@ -166,19 +184,30 @@ export function ImagePicker({
       {pending ? (
         <div className="space-y-5">
           <ImageCropper bitmap={pending.bitmap} previewUrl={pending.url} aspect={aspect} onAspect={setAspect} onChange={onCropChange} />
+          {crop && crop.width < minWidthForUsage(usage) && (
+            <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-[14px] leading-snug text-amber-950">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <span>
+                Bilden blir bara {crop.width} pixlar bred och kan se suddig ut här. Zooma ut eller välj en större bild om du har en – annars går det
+                bra att använda den ändå.
+              </span>
+            </p>
+          )}
           {usage !== "favicon" && (
-          <TextArea
-            label="Bildtext för synskadade och Google (alt-text)"
-            hint="Beskriv kort vad bilden visar, t.ex. ”Nyrenoverat badrum med grå plattor och glasvägg”."
-            rows={2}
-            recommended={125}
-            value={alt}
-            onChange={(value) => {
-              setAlt(value);
-              if (value.trim()) setAltError("");
-            }}
-            error={altError || undefined}
-          />
+            <div ref={altRef} className="scroll-mt-4">
+              <TextArea
+                label="Bildtext för synskadade och Google (alt-text)"
+                hint="Beskriv kort vad bilden visar, t.ex. ”Nyrenoverat badrum med grå plattor och glasvägg”."
+                rows={2}
+                recommended={125}
+                value={alt}
+                onChange={(value) => {
+                  setAlt(value);
+                  if (value.trim()) setAltError("");
+                }}
+                error={altError || undefined}
+              />
+            </div>
           )}
         </div>
       ) : tab === "upload" ? (
@@ -225,7 +254,6 @@ export function ImagePicker({
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {library.map((row) => {
-            const small = [...row.variants].sort((a, b) => a.width - b.width)[0];
             return (
               <li key={row.id}>
                 <button
@@ -237,7 +265,7 @@ export function ImagePicker({
                   className="group block w-full overflow-hidden rounded-xl bg-stone-100 text-left ring-1 ring-admin-line transition hover:ring-2 hover:ring-admin focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={publicUrl(small.path)} alt="" className="aspect-square w-full object-cover" loading="lazy" />
+                  <img src={rowThumbnail(row)} alt="" className="aspect-square w-full object-cover" loading="lazy" />
                   <span className="block truncate px-2.5 py-2 text-[12px] text-admin-muted">{row.alt_text || row.file_name}</span>
                 </button>
               </li>

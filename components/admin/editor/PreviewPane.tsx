@@ -106,7 +106,7 @@ export function PreviewPane({
           : `flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-admin-line ${className}`
       }
     >
-      <div className="flex items-center justify-between gap-3 border-b border-admin-line px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-admin-line px-3 py-2">
         <p className="flex items-center gap-2 pl-1 text-[13px] font-semibold text-admin-muted">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500" />
           Förhandsvisning
@@ -147,10 +147,17 @@ export function PreviewPane({
           className="flex min-h-11 items-center gap-1.5 sm:min-h-9 rounded-lg px-3 text-[13px] font-semibold text-admin-muted transition hover:bg-stone-100 hover:text-admin-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
         >
           {fullscreen ? <Minimize2 aria-hidden="true" className="h-4 w-4" /> : <Maximize2 aria-hidden="true" className="h-4 w-4" />}
+          <span className="sm:hidden">{fullscreen ? "Stäng" : "Helskärm"}</span>
           <span className="hidden sm:inline">{fullscreen ? "Stäng helskärm" : "Helskärm"}</span>
         </button>
         </div>
       </div>
+      {editable && (
+        // Phones: the same hint, short, on a line of its own (there is no room for it in the bar above).
+        <p className="flex items-center gap-1.5 border-b border-admin-line bg-stone-50 px-4 py-1.5 text-[12px] text-admin-muted md:hidden">
+          <MousePointerClick aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> Tryck på en text för att ändra den
+        </p>
+      )}
       <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden bg-stone-100">
         {/* Kept mounted while hidden, so showing it again does not reload the page inside. */}
         <iframe

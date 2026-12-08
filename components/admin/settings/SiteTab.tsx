@@ -7,13 +7,15 @@ import { FieldList } from "../editor/FieldEditor";
 import { ImageField } from "../editor/ImageField";
 import { ImagePicker } from "../images/ImagePicker";
 import { Wordmark } from "@/components/Wordmark";
+import { LoadErrorCard } from "../dashboard/LoadErrorCard";
 import { useDraft } from "@/contexts/admin/AdminDataContext";
 import { rootFields } from "@/lib/site/labels.ts";
 
 /** The logo, then the site's name, address, icon, statistics and maintenance mode. */
 export function SiteTab() {
-  const { draft, store } = useDraft();
+  const { draft, status, store } = useDraft();
   const [picking, setPicking] = useState(false);
+  if (!draft && status === "error") return <LoadErrorCard />;
   if (!draft) return <SkeletonLines lines={6} />;
   const { logo } = draft.settings;
 

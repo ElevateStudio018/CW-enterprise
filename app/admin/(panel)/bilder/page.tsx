@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ImagePlus, Images, Pencil, Trash2, TriangleAlert, UploadCloud } from "lucide-react";
+import { ImagePlus, Images, Pencil, Replace, Trash2, TriangleAlert, UploadCloud } from "lucide-react";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { AdminButton } from "@/components/admin/ui/Button";
 import { Badge } from "@/components/admin/ui/Badge";
@@ -15,7 +15,7 @@ import { ImageField } from "@/components/admin/editor/ImageField";
 import { ImagePicker } from "@/components/admin/images/ImagePicker";
 import { PublishBar } from "@/components/admin/PublishBar";
 import { useDraft } from "@/contexts/admin/AdminDataContext";
-import { deleteImage, listImages, parseFocus, publicUrl, thumbnail, updateImageDetails, type ImageRow } from "@/lib/admin/images";
+import { deleteImage, listImages, parseFocus, rowThumbnail, thumbnail, updateImageDetails, type ImageRow } from "@/lib/admin/images";
 import { findImages, imageFieldAt, usagesOf, type ImageUsage } from "@/lib/admin/imageUsage";
 import { errorMessage } from "@/lib/admin/errors";
 import { CONTENT_PATH, readFile } from "@/lib/admin/github";
@@ -130,6 +130,7 @@ function Library({ draft }: { draft: SiteData }) {
   const [editing, setEditing] = useState<ImageRow | null>(null);
   const [alt, setAlt] = useState("");
   const [removing, setRemoving] = useState<ImageRow | null>(null);
+  const [replacing, setReplacing] = useState<ImageUsage | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -180,6 +181,15 @@ function Library({ draft }: { draft: SiteData }) {
   async function remove(row: ImageRow) {
     setBusy(true);
     try {
+      // Checked again against the published site as it is now: an image still in use must never be deleted, or the
+      // site would show a broken picture.
+      const file = await readFile(CONTENT_PATH);
+      const live = file ? (JSON.parse(file.text) as SiteData) : null;
+      if (usagesOf(draft, row.id).length > 0 || (live && usagesOf(live, row.id).length > 0)) {
+        setPublished(live);
+        toast.error("Bilden används fortfarande på hemsidan och kan inte tas bort än.");
+        return;
+      }
       await deleteImage(row);
       toast.success("Bilden är borttagen.");
       setRemoving(null);
@@ -192,6 +202,7 @@ function Library({ draft }: { draft: SiteData }) {
   }
 
   const removingUsage = removing ? usage(removing) : null;
+  // An image in use cannot be deleted (the site would show a broken picture); it has to be replaced there first.
   const inUse = removingUsage ? removingUsage.inDraft.length + removingUsage.live.length > 0 : false;
 
   return (
@@ -249,13 +260,12 @@ function Library({ draft }: { draft: SiteData }) {
           {rows.map((row) => {
             const { inDraft, live } = usage(row);
             const count = inDraft.length + live.length;
-            const small = [...row.variants].sort((a, b) => a.width - b.width)[0];
             const focus = parseFocus(`${row.focal_point.x}% ${row.focal_point.y}%`);
             return (
               <li key={row.id} className="overflow-hidden rounded-2xl bg-white ring-1 ring-admin-line">
                 <span className="relative block aspect-[4/3] bg-stone-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={publicUrl(small.path)} alt="" loading="lazy" className="h-full w-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
+                  <img src={rowThumbnail(row)} alt="" loading="lazy" className="h-full w-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
                   <span className="absolute left-2 top-2">{count > 0 ? <Badge tone="success">Används {count === 1 ? "på 1 ställe" : `på ${count} ställen`}</Badge> : <Badge>Används inte</Badge>}</span>
                 </span>
                 <div className="px-3.5 py-3">
@@ -263,11 +273,13 @@ function Library({ draft }: { draft: SiteData }) {
                   <p className="mt-1 text-[12px] tabular-nums text-admin-muted">
                     {row.width}×{row.height} · {bytes(row.byte_size)} · {formatDate(row.created_at)}
                   </p>
-                  <div className="mt-2 flex gap-1">
+                  {/* On a narrow card the buttons go on two rows rather than breaking their words. */}
+                  <div className="mt-2 flex flex-wrap gap-1">
                     <AdminButton
                       size="sm"
                       variant="ghost"
                       icon={Pencil}
+                      className="whitespace-nowrap"
                       onClick={() => {
                         setEditing(row);
                         setAlt(row.alt_text);
@@ -275,7 +287,7 @@ function Library({ draft }: { draft: SiteData }) {
                     >
                       Alt-text
                     </AdminButton>
-                    <AdminButton size="sm" variant="ghost" icon={Trash2} onClick={() => setRemoving(row)} className="text-red-700 hover:bg-red-50" aria-label={`Ta bort ${row.alt_text || row.file_name}`}>
+                    <AdminButton size="sm" variant="ghost" icon={Trash2} onClick={() => setRemoving(row)} className="whitespace-nowrap text-red-700 hover:bg-red-50" aria-label={`Ta bort ${row.alt_text || row.file_name}`}>
                       Ta bort
                     </AdminButton>
                   </div>
@@ -321,41 +333,67 @@ function Library({ draft }: { draft: SiteData }) {
       <Dialog
         open={removing !== null}
         onClose={() => setRemoving(null)}
-        title="Ta bort bilden?"
+        title={inUse ? "Bilden används på hemsidan" : "Ta bort bilden?"}
         size="md"
-        description={inUse ? undefined : "Den används inte någonstans på hemsidan. Det går inte att ångra."}
+        description={
+          inUse
+            ? "Den kan inte tas bort så länge den används, för då skulle hemsidan visa en trasig bild. Byt först ut den på de här ställena, sedan kan du ta bort den."
+            : "Den används inte någonstans på hemsidan. Det går inte att ångra."
+        }
         footer={
-          <>
+          inUse ? (
             <AdminButton variant="secondary" onClick={() => setRemoving(null)} data-autofocus>
-              Behåll
+              Stäng
             </AdminButton>
-            <AdminButton variant="danger" onClick={() => removing && void remove(removing)} busy={busy} busyLabel="Tar bort…">
-              {inUse ? "Ta bort ändå" : "Ta bort"}
-            </AdminButton>
-          </>
+          ) : (
+            <>
+              <AdminButton variant="secondary" onClick={() => setRemoving(null)} data-autofocus>
+                Behåll
+              </AdminButton>
+              <AdminButton variant="danger" onClick={() => removing && void remove(removing)} busy={busy} busyLabel="Tar bort…">
+                Ta bort
+              </AdminButton>
+            </>
+          )
         }
       >
         {removingUsage && inUse && (
           <div className="space-y-4">
-            <p className="flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-900">
-              <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              Bilden används på hemsidan. Tar du bort den försvinner den därifrån – byt hellre bild på de här ställena först.
-            </p>
             {removingUsage.inDraft.length > 0 && (
               <div>
-                <p className="mb-1 text-[13px] font-semibold text-admin-muted">Används här</p>
-                <UsageList usages={removingUsage.inDraft} />
+                <p className="mb-1.5 text-[13px] font-semibold text-admin-muted">Används här</p>
+                <ul className="space-y-1.5">
+                  {removingUsage.inDraft.map((u) => (
+                    <li key={u.path.join(".")} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-stone-50 px-3 py-2 text-[14px] text-admin-ink">
+                      <span className="min-w-0 flex-1">{u.where}</span>
+                      <AdminButton
+                        size="sm"
+                        icon={Replace}
+                        className="whitespace-nowrap"
+                        onClick={() => {
+                          setRemoving(null);
+                          setReplacing(u);
+                        }}
+                      >
+                        Byt bild
+                      </AdminButton>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
             {removingUsage.live.length > 0 && (
               <div>
-                <p className="mb-1 text-[13px] font-semibold text-admin-muted">Syns på den publicerade hemsidan tills du publicerar igen</p>
+                <p className="mb-1 text-[13px] font-semibold text-admin-muted">Syns fortfarande på den publicerade hemsidan</p>
                 <UsageList usages={removingUsage.live} />
+                <p className="mt-2 text-[13px] text-admin-muted">Du har redan bytt bild här. Publicera ändringarna, sedan kan du ta bort bilden.</p>
               </div>
             )}
           </div>
         )}
       </Dialog>
+
+      {replacing && <OnSiteDialog usage={replacing} onClose={() => setReplacing(null)} />}
     </div>
   );
 }

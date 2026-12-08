@@ -4,14 +4,20 @@
 // - The outbox is sent field by field after 600 ms of quiet, and at once on blur, on leaving the page and before
 //   publishing. Failed sends retry with growing pauses; the text stays on screen meanwhile ("Ej sparat – försöker igen").
 // - Saved edits are kept in this browser (the draft) until they are published; publishing commits content/site.json
-//   to the site's GitHub repository, which rebuilds the site (lib/admin/github.ts). If someone else published in the
-//   meantime, publishing stops and asks for a reload rather than overwriting their changes.
-// - The last 20 edits can be undone.
+//   to the site's GitHub repository, which rebuilds the site (lib/admin/github.ts).
+// - The draft remembers the published content it was made on. When someone else publishes meanwhile, only this
+//   browser's own changes are moved onto their version (lib/admin/merge.ts), so nothing they published is reverted.
+// - Each save applies just that edit to the stored draft, so two open tabs never overwrite each other's edits.
+// - The last 20 edits can be undone; a burst of typing in one field is one step.
 import type { SiteData } from "@/lib/site/schema.ts";
 import { applyPatches, getAt, pathKey, setAt, type ContentPath, type Patch } from "@/lib/site/paths.ts";
-import { siteDataSchema } from "@/lib/site/schema.ts";
-import { CONTENT_PATH, VERSION_PATH, commitFiles, readFile, repository } from "./github";
+import { CONTENT_PATH, VERSION_PATH, blobSha, commitFiles, headSha, readBlob, readFile, repository } from "./github";
+import { errorMessage } from "./errors";
+import { publishIssues, type PublishIssue } from "./issues";
+import { rebase, sameValue } from "./merge";
 import { outboxDelete, outboxLoad, outboxPut, type OutboxRecord } from "./outbox";
+
+export type { PublishIssue } from "./issues";
 
 export type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 
@@ -25,12 +31,6 @@ export interface Conflict {
   label: string;
   mine: unknown;
   theirs: unknown;
-}
-
-export interface PublishIssue {
-  path: string[];
-  where: string;
-  message: string;
 }
 
 export interface DraftState {
@@ -64,6 +64,8 @@ type UndoStep =
 
 const DEBOUNCE_MS = 600;
 const MAX_UNDO = 20;
+/** Typing in one field with pauses shorter than this is one step to undo. */
+const UNDO_BURST_MS = 2000;
 
 function clientId(): string {
   try {
@@ -79,11 +81,34 @@ function clientId(): string {
 }
 
 const DRAFT_KEY = `site-draft:${repository}`;
+const ADMIN_COLORS_KEY = `site-admin-colors:${repository}`;
 
 interface StoredDraft {
+  /** The blob sha of the published content/site.json the draft was made on. */
   baseSha: string;
+  /** That published content itself (older drafts lack it; it is then fetched by its sha). */
+  base?: SiteData;
   draft: SiteData;
-  adminColors: Record<string, string>;
+  /** Older drafts kept the admin panel's own colours here. */
+  adminColors?: Record<string, string>;
+}
+
+function readAdminColors(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(ADMIN_COLORS_KEY);
+    if (raw) return JSON.parse(raw) as Record<string, string>;
+  } catch {
+    // Blocked storage: the default colour.
+  }
+  return readStored()?.adminColors ?? {};
+}
+
+function writeAdminColors(colors: Record<string, string>) {
+  try {
+    localStorage.setItem(ADMIN_COLORS_KEY, JSON.stringify(colors));
+  } catch {
+    // Blocked storage: the colour lasts as long as the tab.
+  }
 }
 
 function readStored(): StoredDraft | null {
@@ -95,12 +120,14 @@ function readStored(): StoredDraft | null {
   }
 }
 
-function writeStored(value: StoredDraft | null) {
+function writeStored(value: StoredDraft | null): boolean {
   try {
-    if (value) localStorage.setItem(DRAFT_KEY, JSON.stringify(value));
+    if (value) localStorage.setItem(DRAFT_KEY, JSON.stringify({ baseSha: value.baseSha, base: value.base, draft: value.draft }));
     else localStorage.removeItem(DRAFT_KEY);
+    return true;
   } catch {
-    // Storage full or blocked: the edits stay in the tab until published.
+    // Storage full or blocked: the edits stay in the tab (and in the outbox) until published.
+    return false;
   }
 }
 
@@ -117,8 +144,11 @@ function countChanges(a: unknown, b: unknown): number {
 }
 
 function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error && /[åäöÅÄÖ]/.test(error.message) ? error.message : fallback;
+  return errorMessage(error, fallback);
 }
+
+const CONFLICT_MESSAGE =
+  "Någon annan publicerade under tiden. Dina ändringar ligger nu ovanpå deras – titta igenom förhandsvisningen och tryck Publicera igen.";
 
 export class DraftStore {
   private published: SiteData | null = null;
@@ -186,24 +216,33 @@ export class DraftStore {
     if (typeof window === "undefined") return;
     window.addEventListener("online", () => this.kick());
     window.addEventListener("beforeunload", (event) => {
-      if (this.outbox.size > 0) {
-        this.flush();
+      // Everything waiting is written to this browser at once; only if that fails is there anything to warn about.
+      if (this.outbox.size > 0 && !this.saveAllNow()) {
         event.preventDefault();
         event.returnValue = "";
       }
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") this.flush();
+      if (document.visibilityState === "hidden") this.saveAllNow();
     });
-    window.addEventListener("pagehide", () => this.flush());
+    window.addEventListener("pagehide", () => this.saveAllNow());
     try {
       this.channel = new BroadcastChannel("cwe-admin");
       this.channel.onmessage = (message) => {
-        if (message.data?.type === "saved" || message.data?.type === "published") this.scheduleReload();
+        const type = message.data?.type;
+        if (type === "saved") this.refreshFromStored();
+        if (type === "published" || type === "discarded") {
+          // Undoing past a publish or a discard in another tab would bring back what was published or thrown away.
+          this.undoStack = [];
+          this.lastUndo = null;
+          this.set({ canUndo: false, publishIssues: [] });
+          this.scheduleReload();
+        }
       };
     } catch {
       this.channel = null;
     }
+    this.set({ adminColors: readAdminColors() });
 
     const stored = await outboxLoad();
     for (const record of stored) {
@@ -214,19 +253,26 @@ export class DraftStore {
   }
 
   /** Fetches the published content and lays this browser's saved draft and any unsent edits over it. */
-  async load() {
+  async load(): Promise<boolean> {
     try {
       const file = await readFile(CONTENT_PATH);
       if (!file) throw new Error("Hemsidans innehåll hittades inte i GitHub.");
       const published = JSON.parse(file.text) as SiteData;
       const versionFile = await readFile(VERSION_PATH);
       const info = versionFile ? (JSON.parse(versionFile.text) as { version?: number; publishedAt?: string }) : {};
-      const stored = readStored();
-      let draft = stored?.draft ?? published;
-      for (const entry of this.sortedOutbox()) draft = this.applyLocally(draft, entry);
+      const saved = await this.storedOnTopOf(published, file.sha);
+      let draft = saved ?? published;
+      for (const entry of this.sortedOutbox()) {
+        try {
+          draft = this.applyLocally(draft, entry);
+        } catch {
+          // An edit that cannot be applied (e.g. to something removed since) is dropped rather than blocking the panel.
+          this.dropEntry(entry.key);
+        }
+      }
       this.published = published;
       this.contentSha = file.sha;
-      this.serverChanges = countChanges(published, stored?.draft ?? published);
+      this.serverChanges = countChanges(published, saved ?? published);
       this.set({
         status: "ready",
         loadError: null,
@@ -236,13 +282,77 @@ export class DraftStore {
         marker: file.sha,
         knownAt: "",
         themeChanged: JSON.stringify(draft.theme) !== JSON.stringify(published.theme),
-        adminColors: stored?.adminColors ?? {},
         pendingChanges: this.serverChanges + this.outbox.size,
       });
+      if (this.state.publishIssues.length > 0) this.revalidate();
       if (this.outbox.size > 0) this.kick();
+      return true;
     } catch (error) {
       if (this.state.status !== "ready") this.set({ status: "error", loadError: errorText(error, "Hemsidans innehåll kunde inte hämtas.") });
+      return false;
     }
+  }
+
+  /**
+   * This browser's saved draft, moved onto the published content if that has changed since the draft was made, or
+   * null when there is no draft (or nothing is left of it).
+   */
+  private async storedOnTopOf(published: SiteData, sha: string): Promise<SiteData | null> {
+    const stored = readStored();
+    if (!stored) return null;
+    if (stored.baseSha === sha) return stored.draft;
+    let base = stored.base ?? null;
+    if (!base) {
+      try {
+        base = JSON.parse(await readBlob(stored.baseSha)) as SiteData;
+      } catch {
+        base = null;
+      }
+    }
+    // Without the old version there is no telling which changes were this browser's; keep the draft as it is.
+    if (!base) return stored.draft;
+    // Another tab may have saved meanwhile; only move what is still the same draft.
+    const latest = readStored();
+    if (latest && latest.baseSha !== stored.baseSha) return this.storedOnTopOf(published, sha);
+    const draft = rebase(base, (latest ?? stored).draft, published);
+    if (sameValue(draft, published)) {
+      writeStored(null);
+      return null;
+    }
+    writeStored({ baseSha: sha, base: published, draft });
+    return draft;
+  }
+
+  /** Shows what another tab saved, keeping this tab's own edits that are still on their way. */
+  private refreshFromStored() {
+    if (!this.published || this.state.status !== "ready") return;
+    const stored = readStored();
+    // Another tab has loaded newer published content: fetch it too.
+    if (stored && stored.baseSha !== this.contentSha) return this.scheduleReload();
+    let draft = stored?.draft ?? this.published;
+    for (const entry of this.sortedOutbox()) {
+      try {
+        draft = this.applyLocally(draft, entry);
+      } catch {
+        // Ignored here; load() drops it.
+      }
+    }
+    this.serverChanges = countChanges(this.published, stored?.draft ?? this.published);
+    const partial: Partial<DraftState> = { pendingChanges: this.serverChanges + this.outbox.size };
+    if (!sameValue(draft, this.state.draft)) {
+      partial.draft = draft;
+      partial.themeChanged = JSON.stringify(draft.theme) !== JSON.stringify(this.published.theme);
+    }
+    this.set(partial);
+  }
+
+  private dropEntry(key: string) {
+    this.outbox.delete(key);
+    this.ready.delete(key);
+    const timer = this.timers.get(key);
+    if (timer) clearTimeout(timer);
+    this.timers.delete(key);
+    void outboxDelete(key);
   }
 
   private countTimer: ReturnType<typeof setTimeout> | null = null;
@@ -270,6 +380,18 @@ export class DraftStore {
 
   /** Sets one field. Edits to the same field within 600 ms are saved as one. */
   edit(path: ContentPath, value: unknown) {
+    const draft = this.state.draft;
+    // A line in a list of texts (a paragraph, one of a service's "includes"): lists are saved whole.
+    const list = draft ? path.findIndex((_, i) => i > 0 && Array.isArray(getAt(draft, path.slice(0, i)))) : -1;
+    if (draft && list > 0) {
+      const listPath = path.slice(0, list);
+      const items = [...(getAt(draft, listPath) as unknown[])];
+      const index = Number(path[list]);
+      if (!Number.isInteger(index) || index < 0 || index >= items.length) return;
+      items[index] = path.length === list + 1 ? value : setAt(items[index], path.slice(list + 1), value);
+      this.change([{ path: listPath, op: "set", value: items }], pathKey(listPath));
+      return;
+    }
     this.change([{ path, op: "set", value }], pathKey(path));
   }
 
@@ -282,22 +404,50 @@ export class DraftStore {
     this.change([{ path, op: "delete" }], pathKey(path));
   }
 
+  private lastUndo: { key: string; at: number } | null = null;
+
   private change(patches: Patch[], key: string, recordUndo = true) {
     const draft = this.state.draft;
     if (!draft) return;
+    let next: SiteData;
+    try {
+      next = applyPatches(draft, patches);
+    } catch (error) {
+      // A change that does not fit the content is never saved (it would break every later load).
+      console.error(error);
+      return;
+    }
     if (recordUndo) {
-      const inverse: Patch[] = patches
-        .map((patch) => {
-          const before = getAt(draft, patch.path);
-          return before === undefined ? ({ path: patch.path, op: "delete" } as Patch) : ({ path: patch.path, op: "set", value: before } as Patch);
-        })
-        .reverse();
-      this.pushUndo({ kind: "patch", patches: inverse });
+      const now = Date.now();
+      // Typing in a field sends every keystroke; until a pause or another field, it is all one step.
+      const sameBurst = !key.startsWith("group:") && this.lastUndo?.key === key && now - this.lastUndo.at < UNDO_BURST_MS;
+      if (!sameBurst) {
+        const inverse: Patch[] = patches
+          .map((patch) => {
+            const before = getAt(draft, patch.path);
+            return before === undefined ? ({ path: patch.path, op: "delete" } as Patch) : ({ path: patch.path, op: "set", value: before } as Patch);
+          })
+          .reverse();
+        this.pushUndo({ kind: "patch", patches: inverse });
+      }
+      this.lastUndo = { key, at: now };
     }
     const existing = this.outbox.get(key);
     const entry: Entry = { kind: "patch", key, patches, queuedAt: existing?.queuedAt ?? Date.now() };
     this.queue(entry);
-    this.set({ draft: applyPatches(draft, patches), canUndo: this.undoStack.length > 0 });
+    this.set({ draft: next, canUndo: this.undoStack.length > 0 });
+    if (this.state.publishIssues.length > 0) this.revalidate();
+  }
+
+  private validateTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** While problems from a publish attempt are shown, they follow the draft (fixed ones disappear). */
+  private revalidate() {
+    if (this.validateTimer) clearTimeout(this.validateTimer);
+    this.validateTimer = setTimeout(() => {
+      if (!this.state.draft || this.state.publishIssues.length === 0) return;
+      this.set({ publishIssues: publishIssues(this.state.draft).issues });
+    }, 300);
   }
 
   private pushUndo(step: UndoStep) {
@@ -306,6 +456,7 @@ export class DraftStore {
   }
 
   private colorNow(scope: "site" | "admin", role: string): string | undefined {
+    this.lastUndo = null;
     if (scope === "admin") return this.state.adminColors[role];
     return (this.state.draft?.theme.colors as Record<string, string> | undefined)?.[role];
   }
@@ -345,11 +496,14 @@ export class DraftStore {
   private applyColor(scope: "site" | "admin", role: string, value: string) {
     const key = `color:${scope}:${role}`;
     const draft = this.state.draft;
-    if (scope === "site" && draft) {
-      this.set({ draft: setAt(draft, ["theme", "colors", role], value), themeChanged: true });
-    } else {
-      this.set({ adminColors: { ...this.state.adminColors, [role]: value } });
+    if (scope === "admin") {
+      // The panel's own colour is not part of the site: it is kept in this browser at once and never published.
+      const adminColors = { ...this.state.adminColors, [role]: value };
+      writeAdminColors(adminColors);
+      this.set({ adminColors });
+      return;
     }
+    if (draft) this.set({ draft: setAt(draft, ["theme", "colors", role], value), themeChanged: true });
     this.queue({ kind: "color", key, scope, role, value, queuedAt: this.outbox.get(key)?.queuedAt ?? Date.now() });
   }
 
@@ -365,6 +519,7 @@ export class DraftStore {
 
   undo() {
     const step = this.undoStack.pop();
+    this.lastUndo = null;
     if (!step) return;
     if (step.kind === "patch") {
       this.change(step.patches, step.patches.length === 1 ? pathKey(step.patches[0].path) : `group:${crypto.randomUUID()}`, false);
@@ -473,11 +628,47 @@ export class DraftStore {
     }, 4000);
   }
 
-  /** "Sends" an edit: the draft as it is now (with this edit) is kept in this browser until it is published. */
-  private async send(_entry: Entry, _force = false): Promise<{ status: string; serverValue?: unknown }> {
-    if (!this.state.draft) throw new Error("Innehållet är inte laddat än.");
-    writeStored({ baseSha: this.contentSha, draft: this.state.draft, adminColors: this.state.adminColors });
+  /**
+   * "Sends" an edit: it is applied to the draft stored in this browser, which is kept until it is published. Only the
+   * edit itself is applied, on top of whatever is stored now, so a save from one tab never overwrites another tab's.
+   */
+  private async send(entry: Entry, _force = false): Promise<{ status: string; serverValue?: unknown }> {
+    if (!this.persist([entry])) throw new Error("Ändringen kunde inte sparas i webbläsaren. Är lagringen full eller blockerad?");
+    this.refreshFromStored();
     return { status: "saved" };
+  }
+
+  /** Applies edits to the stored draft right away. False when the browser would not store it. */
+  private persist(entries: Entry[]): boolean {
+    if (!this.published) return false;
+    const stored = readStored();
+    const base = stored ? stored.base : this.published;
+    const baseSha = stored ? stored.baseSha : this.contentSha;
+    let draft = stored?.draft ?? this.published;
+    for (const entry of entries) {
+      try {
+        draft = this.applyLocally(draft, entry);
+      } catch {
+        // Cannot be applied to the stored draft (removed meanwhile in another tab): skipped.
+      }
+    }
+    if (base && sameValue(draft, base)) return writeStored(null);
+    return writeStored({ baseSha, base, draft });
+  }
+
+  /** Writes every waiting edit to this browser at once (leaving the page). True when nothing is left unsaved. */
+  private saveAllNow(): boolean {
+    if (this.outbox.size === 0) return true;
+    const entries = this.sortedOutbox();
+    if (!this.persist(entries)) return false;
+    for (const entry of entries) {
+      if (this.outbox.get(entry.key) === entry) this.dropEntry(entry.key);
+      this.savedListeners.forEach((listener) => listener(entry));
+    }
+    this.channel?.postMessage({ type: "saved" });
+    this.scheduleCount();
+    this.kick();
+    return true;
   }
 
   private mineOf(entry: Entry): unknown {
@@ -537,31 +728,57 @@ export class DraftStore {
       await this.drain();
       const draft = this.state.draft;
       if (!draft) throw new Error("Innehållet är inte laddat än.");
-      const checked = siteDataSchema.safeParse(draft);
-      if (!checked.success) {
-        const issues = checked.error.issues.slice(0, 20).map((issue) => ({ path: issue.path.map(String), where: issue.path.join(" › "), message: issue.message }));
-        this.set({ publishIssues: issues });
-        throw new Error("Något fält behöver rättas innan du kan publicera.");
+      const checked = publishIssues(draft);
+      if (!checked.data) {
+        this.set({ publishIssues: checked.issues });
+        throw new Error(
+          checked.issues.length === 1 ? "Ett fält behöver rättas innan du kan publicera." : `${checked.issues.length} fält behöver rättas innan du kan publicera.`
+        );
       }
-      // Someone else published since this draft was loaded: stop rather than overwrite their changes.
-      const current = await readFile(CONTENT_PATH);
-      if (current && current.sha !== this.contentSha) throw new Error("Någon annan har publicerat under tiden. Ladda om sidan, så kommer dina ändringar med, och publicera igen.");
+      // Someone else published since this draft was loaded: move this draft onto their version instead of
+      // overwriting it, and let the person look before publishing.
+      const head = await headSha();
+      const current = await readFile(CONTENT_PATH, head);
+      if (current && current.sha !== this.contentSha) {
+        await this.load();
+        throw new Error(CONFLICT_MESSAGE);
+      }
       const changes = this.state.pendingChanges;
       const version = this.state.version + 1;
       const publishedAt = new Date().toISOString();
-      await commitFiles(
-        [
-          { path: CONTENT_PATH, text: JSON.stringify(checked.data, null, 2) + "\n" },
-          { path: VERSION_PATH, text: JSON.stringify({ version, publishedAt }) + "\n" },
-        ],
-        `Publicera ändringar från adminpanelen (version ${version})`
-      );
-      writeStored(null);
-      this.serverChanges = 0;
+      const text = JSON.stringify(checked.data, null, 2) + "\n";
+      try {
+        await commitFiles(
+          [
+            { path: CONTENT_PATH, text },
+            { path: VERSION_PATH, text: JSON.stringify({ version, publishedAt }) + "\n" },
+          ],
+          `Publicera ändringar från adminpanelen (version ${version})`,
+          head
+        );
+      } catch (error) {
+        if (error && typeof error === "object" && "status" in error && (error as { status: number }).status === 409) {
+          await this.load();
+          throw new Error(CONFLICT_MESSAGE);
+        }
+        throw error;
+      }
+      // Published. What was typed while publishing is in the stored draft too: keep that as the new draft.
+      const sha = await blobSha(text);
+      const stored = readStored();
+      if (!stored || sameValue(stored.draft, draft)) writeStored(null);
+      else writeStored({ baseSha: sha, base: checked.data, draft: rebase(draft, stored.draft, checked.data) });
+      this.published = checked.data;
+      this.contentSha = sha;
       this.undoStack = [];
+      this.lastUndo = null;
+      const remaining = readStored()?.draft;
+      this.serverChanges = countChanges(checked.data, remaining ?? checked.data);
+      this.set({ version, publishedAt, marker: sha, canUndo: false });
+      this.refreshFromStored();
       this.channel?.postMessage({ type: "published" });
+      // Read it back from GitHub; if that fails now, the state above is already right.
       await this.load();
-      this.set({ canUndo: false });
       return { version, summary: `${changes} ${changes === 1 ? "ändring" : "ändringar"}`, deploy: { started: true } };
     } finally {
       this.set({ publishing: false });
@@ -574,8 +791,14 @@ export class DraftStore {
     writeStored(null);
     this.serverChanges = 0;
     this.undoStack = [];
+    this.lastUndo = null;
+    this.set({ canUndo: false, publishIssues: [] });
+    this.channel?.postMessage({ type: "discarded" });
+    if (this.published) {
+      const published = this.published;
+      this.set({ draft: published, themeChanged: false, pendingChanges: this.outbox.size });
+    }
     await this.load();
-    this.set({ canUndo: false });
   }
 
 }

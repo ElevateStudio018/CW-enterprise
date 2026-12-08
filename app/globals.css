@@ -131,6 +131,14 @@
   }
 }
 
+/* Admin panel on phones and tablets: the bar fixed at the top (64px) must not cover a field that gets focus or a part
+   scrolled to, so scrolling stops a little below it. Only while the panel's frame is on the page. */
+@media (max-width: 1023.98px) {
+  html:has(#admin-innehall) {
+    scroll-padding-top: 80px;
+  }
+}
+
 /* Admin panel: soft entrances for pages, windows and messages, and a sheen over buttons while they work. */
 @keyframes admin-fade {
   from {

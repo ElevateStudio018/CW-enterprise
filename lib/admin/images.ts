@@ -2,7 +2,7 @@
 // phones load small copies, committed to the site's repository under public/photos/uploads and listed with their alt
 // text and focus point in content/images.json.
 import type { SiteImage } from "@/lib/site/schema.ts";
-import { UPLOADS_DIR, branch, commitFiles, deleteFiles, readFile, repository } from "./github";
+import { GitHubError, UPLOADS_DIR, branch, commitFiles, headSha, readFile, repository } from "./github";
 
 const IMAGES_PATH = "content/images.json";
 
@@ -73,7 +73,17 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promi
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-/** One cropped copy at a given width; WebP where the browser can make it, otherwise JPEG. */
+/** Whether any pixel on the canvas is see-through (a logo on a transparent background). */
+function hasTransparency(context: CanvasRenderingContext2D, width: number, height: number): boolean {
+  const data = context.getImageData(0, 0, width, height).data;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return true;
+  return false;
+}
+
+/**
+ * One cropped copy at a given width; WebP where the browser can make it. Safari cannot, so there a see-through picture
+ * becomes PNG (JPEG would turn the transparent parts black) and any other picture JPEG.
+ */
 async function render(source: ImageBitmap, crop: CropRect, width: number): Promise<{ blob: Blob; ext: string; height: number }> {
   const height = Math.round((crop.height / crop.width) * width);
   const canvas = document.createElement("canvas");
@@ -85,6 +95,14 @@ async function render(source: ImageBitmap, crop: CropRect, width: number): Promi
   context.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height);
   const webp = await toBlob(canvas, "image/webp", 0.82);
   if (webp && webp.type === "image/webp") return { blob: webp, ext: "webp", height };
+  if (hasTransparency(context, width, height)) {
+    const png = await toBlob(canvas, "image/png", 1);
+    if (png && png.type === "image/png") return { blob: png, ext: "png", height };
+  }
+  // JPEG has no transparency: put white behind the picture rather than let it turn black.
+  context.globalCompositeOperation = "destination-over";
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
   const jpeg = await toBlob(canvas, "image/jpeg", 0.86);
   if (!jpeg) throw new Error("Bilden kunde inte sparas i webbläsaren.");
   return { blob: jpeg, ext: "jpg", height };
@@ -100,9 +118,31 @@ export function rawUrl(src: string): string {
   return `https://raw.githubusercontent.com/${repository}/${branch}/public${src}`;
 }
 
-async function readRows(): Promise<ImageRow[]> {
-  const file = await readFile(IMAGES_PATH);
+async function readRows(ref?: string): Promise<ImageRow[]> {
+  const file = await readFile(IMAGES_PATH, ref);
   return file ? (JSON.parse(file.text) as ImageRow[]) : [];
+}
+
+/**
+ * Changes the image list and commits it, with any files, in one commit. The list is read at the branch's newest commit
+ * right before writing, and if someone else commits in between it is read and changed again, so no other change to the
+ * list (an upload in another tab) is lost.
+ */
+async function writeRows(
+  change: (rows: ImageRow[]) => ImageRow[],
+  files: { path: string; base64?: string; remove?: boolean }[],
+  message: string
+): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    const head = await headSha();
+    const rows = change(await readRows(head));
+    try {
+      await commitFiles([...files, { path: IMAGES_PATH, text: JSON.stringify(rows, null, 2) + "\n" }], message, head);
+      return;
+    } catch (error) {
+      if (!(error instanceof GitHubError) || error.status !== 409 || attempt >= 3) throw error;
+    }
+  }
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -155,8 +195,7 @@ export async function uploadImage(options: {
     byte_size: bytes,
     created_at: new Date().toISOString(),
   };
-  const rows = [row, ...(await readRows())];
-  await commitFiles([...files, { path: IMAGES_PATH, text: JSON.stringify(rows, null, 2) + "\n" }], `Ladda upp bild: ${row.file_name}`);
+  await writeRows((rows) => [row, ...rows.filter((r) => r.id !== row.id)], files, `Ladda upp bild: ${row.file_name}`);
   return row;
 }
 
@@ -164,15 +203,31 @@ export async function listImages(): Promise<ImageRow[]> {
   return readRows();
 }
 
+/** Removes the image's files and its row in one commit, so the list never shows an image whose files are gone. */
 export async function deleteImage(row: ImageRow): Promise<void> {
-  const rows = (await readRows()).filter((r) => r.id !== row.id);
-  await deleteFiles(row.variants.map((v) => `${UPLOADS_DIR}/${v.path}`), `Ta bort bild: ${row.file_name}`);
-  await commitFiles([{ path: IMAGES_PATH, text: JSON.stringify(rows, null, 2) + "\n" }], `Ta bort bild: ${row.file_name}`);
+  await writeRows(
+    (rows) => rows.filter((r) => r.id !== row.id),
+    row.variants.map((v) => ({ path: `${UPLOADS_DIR}/${v.path}`, remove: true })),
+    `Ta bort bild: ${row.file_name}`
+  );
 }
 
 export async function updateImageDetails(id: string, details: { alt_text?: string; focal_point?: { x: number; y: number } }): Promise<void> {
-  const rows = (await readRows()).map((r) => (r.id === id ? { ...r, ...details } : r));
-  await commitFiles([{ path: IMAGES_PATH, text: JSON.stringify(rows, null, 2) + "\n" }], "Uppdatera bildtext");
+  await writeRows((rows) => rows.map((r) => (r.id === id ? { ...r, ...details } : r)), [], "Uppdatera bildtext");
+}
+
+/** How wide a copy a place on the site needs to look sharp (full-width pictures need more). */
+export function minWidthForUsage(usage?: string): number {
+  if (usage === "hero") return 1200;
+  if (usage === "favicon") return 64;
+  if (usage === "logo") return 300;
+  return 600;
+}
+
+/** The thumbnail of an uploaded image (its smallest copy), straight from the repository so new uploads show at once. */
+export function rowThumbnail(row: ImageRow): string {
+  const smallest = [...row.variants].sort((a, b) => a.width - b.width)[0];
+  return rawUrl(publicUrl(smallest.path));
 }
 
 /** The image as the content refers to it: every copy for the srcset, the alt text and the focus point. */

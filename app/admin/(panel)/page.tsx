@@ -6,6 +6,7 @@ import { ArrowUpRight, Globe, Images, Inbox, PanelsTopLeft } from "lucide-react"
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PublishBar } from "@/components/admin/PublishBar";
 import { Onboarding } from "@/components/admin/dashboard/Onboarding";
+import { LoadErrorCard } from "@/components/admin/dashboard/LoadErrorCard";
 import { Card, CardHeader } from "@/components/admin/ui/Card";
 import { buttonClasses } from "@/components/admin/ui/Button";
 import { Badge } from "@/components/admin/ui/Badge";
@@ -48,6 +49,7 @@ export default function DashboardPage() {
       />
 
       <PublishBar />
+      {status === "error" && <LoadErrorCard className="mb-6 max-w-xl" />}
       <Onboarding />
 
       <div className="grid gap-4 md:grid-cols-3 lg:gap-6">
@@ -59,7 +61,9 @@ export default function DashboardPage() {
               (pendingChanges > 0 || themeChanged ? <Badge tone="warning">Opublicerade ändringar</Badge> : <Badge tone="success">Publicerad</Badge>)
             }
           />
-          {status !== "ready" || lastChange === undefined ? (
+          {status === "error" ? (
+            <p className="text-[14px] text-admin-muted">Kunde inte hämtas just nu.</p>
+          ) : status !== "ready" || lastChange === undefined ? (
             <SkeletonLines lines={3} />
           ) : (
             <>

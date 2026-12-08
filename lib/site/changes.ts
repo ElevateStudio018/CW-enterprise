@@ -40,7 +40,10 @@ function describeIn(doc: unknown, base: string[], fields: FieldSpec[] | undefine
     if (more[0] === "items" && more[1]) {
       const item = getAt(doc, [...base, key, "items", more[1]]) as Record<string, unknown> | undefined;
       const title = spec.item.titleKey ? String(item?.[spec.item.titleKey] ?? "") : "";
-      const name = `${spec.item.label}${title ? ` ”${title.slice(0, 40)}”` : ""}`;
+      // Its place in the list too, so two items with the same text (or none) can be told apart.
+      const order = getAt(doc, [...base, key, "order"]);
+      const place = Array.isArray(order) ? order.indexOf(more[1]) + 1 : 0;
+      const name = `${spec.item.label}${place > 0 ? ` ${place}` : ""}${title ? ` ”${title.slice(0, 40)}”` : ""}`;
       return [name, ...describeIn(doc, [...base, key, "items", more[1]], spec.item.fields, more.slice(2))];
     }
   }

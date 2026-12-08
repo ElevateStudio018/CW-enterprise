@@ -22,7 +22,8 @@ export function StatsSection({ section, id }: SectionProps<"stats">) {
         <dl className={`mt-[26px] grid grid-cols-1 gap-y-5 ${columns[Math.min(items.length, 4)]} sm:gap-x-8 lg:mt-14`}>
           {items.map((stat, index) => {
             // A year counts the years since; amounts can count up when the band scrolls into view.
-            const value = stat.valueType === "yearsSince" ? year - stat.value : stat.value;
+            // A year not filled in yet (0 or a small number) would show as some 2000 years; show 0 until it is.
+            const value = stat.valueType === "yearsSince" ? (stat.value >= 1800 && stat.value <= year ? year - stat.value : 0) : stat.value;
             return (
               // The figures rise into place one after another. Number first visually, but the label stays the <dt> so
               // it is read before the value.

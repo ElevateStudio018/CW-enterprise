@@ -1,7 +1,7 @@
 "use client";
 
 import { FieldGroup } from "../ui/FieldGroup";
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { TextField, controlClasses } from "../ui/Field";
 import { list } from "@/lib/site/collection.ts";
 import { sectionTypeLabels } from "@/lib/site/labels.ts";
@@ -42,8 +42,18 @@ export function HrefField({ label, value, draft, onChange }: { label: string; va
   const id = useId();
   const targets = useMemo(() => linkTargets(draft), [draft]);
   const known = targets.some((target) => target.value === value);
+  // Once "Egen adress…" is chosen the address field stays, whatever is typed (also "/" or "#offert" on the way).
+  const [custom, setCustom] = useState(!known);
+  useEffect(() => {
+    if (!known) setCustom(true);
+  }, [known]);
   const groups = Array.from(new Set(targets.map((target) => target.group)));
-  const error = value && !hrefPattern.test(value) ? "Ange en webbadress (https://…), e-post (mailto:…), telefon (tel:…) eller en sida (/…)." : undefined;
+  const trimmed = value.trim();
+  const error = !trimmed
+    ? "Skriv en adress, eller välj en sida i listan."
+    : !hrefPattern.test(trimmed)
+      ? "Ange en webbadress (https://…), e-post (mailto:…), telefon (tel:…) eller en sida (/…)."
+      : undefined;
 
   return (
     <div className="space-y-3">
@@ -53,8 +63,15 @@ export function HrefField({ label, value, draft, onChange }: { label: string; va
         </label>
         <select
           id={id}
-          value={known ? value : CUSTOM}
-          onChange={(event) => onChange(event.target.value === CUSTOM ? "https://" : event.target.value)}
+          value={custom ? CUSTOM : value}
+          onChange={(event) => {
+            if (event.target.value === CUSTOM) {
+              setCustom(true);
+              return;
+            }
+            setCustom(false);
+            onChange(event.target.value);
+          }}
           className={`${controlClasses} min-h-11`}
         >
           {groups.map((group) => (
@@ -71,14 +88,21 @@ export function HrefField({ label, value, draft, onChange }: { label: string; va
           <option value={CUSTOM}>Egen adress…</option>
         </select>
       </div>
-      {!known && (
+      {custom && (
         <TextField
           label="Adress"
           value={value}
-          onChange={(href) => onChange(href.trim())}
-          placeholder="https://"
+          onChange={onChange}
+          onBlur={() => {
+            if (trimmed !== value) onChange(trimmed);
+          }}
+          placeholder="https://www.exempel.se"
           inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           error={error}
+          hint="En webbadress (https://…), e-post (mailto:…), telefon (tel:…) eller en sida på hemsidan (/…)."
         />
       )}
     </div>

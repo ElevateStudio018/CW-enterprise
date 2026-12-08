@@ -44,7 +44,7 @@ export interface FieldSpec {
   /** For groups: the nested object's fields. */
   fields?: FieldSpec[];
   /** What kind of text a text field holds (the right keyboard on phones, checked as such). */
-  input?: "email" | "url" | "tel";
+  input?: "email" | "url" | "tel" | "color" | "analytics";
   placeholder?: string;
   /** For months: may be left empty (stored as ""), switched on with this text, e.g. "Pågår". */
   emptyLabel?: string;
@@ -136,7 +136,7 @@ export const sectionFields: Record<SectionType, FieldSpec[]> = {
               { value: "yearsSince", label: "År sedan ett årtal (räknas upp av sig själv)" },
             ],
           },
-          { key: "value", label: "Tal eller årtal", kind: "number", min: 0 },
+          { key: "value", label: "Tal eller årtal", kind: "number", min: 0, max: 1000000000, hint: "Vid ”År sedan ett årtal”: skriv årtalet, till exempel 2005." },
           { key: "countUp", label: "Räkna upp när den syns", kind: "toggle" },
         ],
       },
@@ -343,8 +343,8 @@ export const sectionFields: Record<SectionType, FieldSpec[]> = {
         fields: [
           { key: "name", label: "Namn", kind: "text", recommended: 40 },
           { key: "role", label: "Roll", kind: "text", recommended: 40 },
-          { key: "phone", label: "Telefon", kind: "text" },
-          { key: "email", label: "E-post", kind: "text" },
+          { key: "phone", label: "Telefon", kind: "text", input: "tel" },
+          { key: "email", label: "E-post", kind: "text", input: "email" },
           { key: "image", label: "Bild", kind: "optionalImage", imageUsage: "portrait" },
         ],
       },
@@ -528,16 +528,18 @@ export const sectionFields: Record<SectionType, FieldSpec[]> = {
         max: 4,
         fields: [
           { key: "label", label: "Text", kind: "text", recommended: 20 },
-          { key: "color", label: "Färg när den markeras", kind: "text", placeholder: "#E2601A", hint: "Som #RRGGBB. Används på modellen med tre byggnader." },
+          { key: "color", label: "Färg när den markeras", kind: "text", input: "color", placeholder: "#E2601A", hint: "Som #RRGGBB. Används på modellen med tre byggnader." },
         ],
       },
     },
   ],
 };
 
-// Every section has the small line above its heading, first among its fields.
+// The small line above the heading, first among the fields of the sections that show it. Every section stores one
+// (lib/site/schema.ts), but these designs have no place for it, so the field is not offered there.
 const eyebrowField: FieldSpec = { key: "eyebrow", label: "Liten text ovanför rubriken", kind: "text", recommended: 40, hint: "Lämna tomt för ingen." };
-for (const fields of Object.values(sectionFields)) fields.unshift(eyebrowField);
+const withoutEyebrow = new Set<string>(["aboutIntro", "band", "cta", "feature", "map", "photoPair", "pricelist", "promo", "stats", "team", "text", "uppdragCarousel"]);
+for (const [type, fields] of Object.entries(sectionFields)) if (!withoutEyebrow.has(type)) fields.unshift(eyebrowField);
 
 export const colorRoleLabels: Record<ColorRole, { label: string; group: string; hint?: string }> = {
   primary: { label: "Primärfärg", group: "Grundfärger", hint: "Färgade band, faktarutor och erbjudanden." },
@@ -837,7 +839,7 @@ export const rootFields: Record<"navigation" | "footer" | "form" | "servicePage"
     text("siteName", "Hemsidans namn", 60, "Avslutar titeln i webbläsarfliken och i sökresultat, t.ex. ”Om oss | …”."),
     { key: "siteUrl", label: "Hemsidans adress", kind: "text", input: "url", hint: "Används för länkar i sökmotorer och sociala medier." },
     { key: "favicon", label: "Ikon i webbläsarfliken (favicon)", kind: "image", imageUsage: "favicon" },
-    { key: "analyticsId", label: "Google Analytics-ID", kind: "text", placeholder: "G-XXXXXXXXXX", hint: "Lämna tomt för ingen statistik. När det är ifyllt frågar hemsidan besökarna om kakor först." },
+    { key: "analyticsId", label: "Google Analytics-ID", kind: "text", input: "analytics", placeholder: "G-XXXXXXXXXX", hint: "Lämna tomt för ingen statistik. När det är ifyllt frågar hemsidan besökarna om kakor först." },
     group("maintenance", "Underhållsläge", [
       { key: "enabled", label: "Visa underhållssidan i stället för hemsidan", kind: "toggle" },
       text("heading", "Rubrik", 50),

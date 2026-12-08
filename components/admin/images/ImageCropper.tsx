@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { aspectOptions, type AspectId, type CropRect } from "@/lib/admin/images";
 
 /**
@@ -33,12 +33,18 @@ export function ImageCropper({
   const cropHeight = cropWidth / ratio;
   const x = Math.min(Math.max(center.x * bitmap.width - cropWidth / 2, 0), bitmap.width - cropWidth);
   const y = Math.min(Math.max(center.y * bitmap.height - cropHeight / 2, 0), bitmap.height - cropHeight);
+  // With the whole picture in the frame there is nothing to drag, so a swipe on it scrolls the dialog as usual.
+  const canDrag = cropWidth < bitmap.width - 1 || cropHeight < bitmap.height - 1;
+  // Never taller than part of the screen (a portrait photo would fill a phone and leave nothing to scroll by): the width
+  // follows from the height cap and the shape. --cap is set per screen size in the class names below.
+  const sized = (cap: string): CSSProperties => ({ aspectRatio: `${cropWidth} / ${cropHeight}`, width: `min(100%, calc(${cap} * ${cropWidth / cropHeight}))` });
 
   useEffect(() => {
     onChange({ x: Math.round(x), y: Math.round(y), width: Math.round(cropWidth), height: Math.round(cropHeight) }, focus);
   }, [x, y, cropWidth, cropHeight, focus, onChange]);
 
   function onPointerDown(event: ReactPointerEvent) {
+    if (!canDrag) return;
     (event.target as Element).setPointerCapture(event.pointerId);
     drag.current = { x: event.clientX, y: event.clientY, cx: center.x, cy: center.y };
   }
@@ -78,11 +84,13 @@ export function ImageCropper({
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
         <div>
-          <p className="mb-2 text-[13px] text-admin-muted">Dra i bilden för att flytta den inom ramen.</p>
+          <p className="mb-2 text-[13px] text-admin-muted">
+            {canDrag ? "Dra i bilden för att flytta den inom ramen." : "Hela bilden kommer med. Välj en form eller zooma in för att beskära den."}
+          </p>
           <div
             ref={frameRef}
-            className="relative mx-auto w-full max-w-[520px] cursor-grab touch-none overflow-hidden rounded-xl bg-stone-900 active:cursor-grabbing"
-            style={{ aspectRatio: `${cropWidth} / ${cropHeight}` }}
+            className={`relative mx-auto max-w-[520px] overflow-hidden rounded-xl bg-stone-900 [--cap:45svh] md:[--cap:60svh] ${canDrag ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
+            style={sized("var(--cap)")}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={() => (drag.current = null)}
@@ -106,12 +114,13 @@ export function ImageCropper({
           </label>
         </div>
 
-        <div>
-          <p className="mb-2 text-[13px] text-admin-muted">Tryck på det viktigaste i bilden – den delen syns alltid.</p>
+        {/* On a phone a small copy beside its hint, so the alt-text field below is not far away. */}
+        <div className="flex items-start gap-3 md:block">
+          <p className="order-2 mb-2 flex-1 text-[13px] text-admin-muted md:order-none">Tryck på det viktigaste i bilden – den delen syns alltid.</p>
           <button
             type="button"
-            className="relative block w-full overflow-hidden rounded-xl bg-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin"
-            style={{ aspectRatio: `${cropWidth} / ${cropHeight}` }}
+            className="relative block shrink-0 overflow-hidden rounded-xl bg-stone-900 [--cap:18svh] focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin max-md:max-w-[45%] md:[--cap:100vh]"
+            style={sized("var(--cap)")}
             aria-label={`Fokuspunkt: ${Math.round(focus.x)} procent från vänster, ${Math.round(focus.y)} procent uppifrån. Piltangenterna flyttar den.`}
             onClick={(event) => {
               const box = event.currentTarget.getBoundingClientRect();

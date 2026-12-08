@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 
 /**
@@ -42,7 +42,38 @@ export function SortableList<T extends { id: string }>({
     setOrder(items.map((item) => item.id));
   }
 
+  // Near the top or bottom of the screen while dragging, the page scrolls by itself so an item can go anywhere.
+  const pointerY = useRef<number | null>(null);
+  const reorderRef = useRef<(clientY: number) => void>(() => {});
+  useEffect(() => {
+    if (!draggingId) return;
+    let frame = 0;
+    const tick = () => {
+      const y = pointerY.current;
+      if (y !== null) {
+        const edge = Math.min(90, window.innerHeight / 5);
+        const speed = y < edge ? -Math.ceil(((edge - y) / edge) * 18) : y > window.innerHeight - edge ? Math.ceil(((y - (window.innerHeight - edge)) / edge) * 18) : 0;
+        if (speed !== 0) {
+          window.scrollBy(0, speed);
+          reorderRef.current(y);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      pointerY.current = null;
+    };
+  }, [draggingId]);
+
   function dragMove(event: React.PointerEvent) {
+    pointerY.current = event.clientY;
+    reorderAt(event.clientY);
+  }
+
+  reorderRef.current = reorderAt;
+  function reorderAt(clientY: number) {
     if (!draggingId || !order || !listRef.current) return;
     // Where the pointer is among the items' middles decides the dragged item's place.
     const rows = Array.from(listRef.current.children) as HTMLElement[];
@@ -52,7 +83,7 @@ export function SortableList<T extends { id: string }>({
       const id = rows[i].dataset.sortId;
       if (id === draggingId) continue;
       const box = rows[i].getBoundingClientRect();
-      if (event.clientY < box.top + box.height / 2) {
+      if (clientY < box.top + box.height / 2) {
         index = seen;
         break;
       }

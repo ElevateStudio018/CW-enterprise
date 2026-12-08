@@ -12,7 +12,7 @@ import { useToast } from "../ui/Toast";
 import { PreviewPane } from "../editor/PreviewPane";
 import { useDraft } from "@/contexts/admin/AdminDataContext";
 import { errorMessage } from "@/lib/admin/errors";
-import { CONTENT_PATH, VERSION_PATH, commitFiles, contentHistory, readFile, type ContentCommit } from "@/lib/admin/github";
+import { CONTENT_PATH, VERSION_PATH, commitFiles, contentHistory, headSha, readFile, type ContentCommit } from "@/lib/admin/github";
 import { formatDateTime } from "@/lib/admin/dates";
 import { homePage } from "@/lib/site/pages.ts";
 import type { SiteData } from "@/lib/site/schema.ts";
@@ -22,9 +22,12 @@ interface Revision extends ContentCommit {
 }
 
 function labelFor(message: string): string {
-  const match = message.match(/\(version (\d+)\)/);
-  if (match) return `Version ${match[1]}`;
-  if (/^Återställ/.test(message)) return "Återställning";
+  // The version number is the last "(version N)" in the message: a restore's message names the old version too.
+  const numbers = Array.from(message.matchAll(/\(version (\d+)\)/g));
+  const version = numbers.length > 0 ? numbers[numbers.length - 1][1] : null;
+  // Restores also end in "(version N)", so they are recognised first.
+  if (/^Återställ/.test(message)) return version ? `Version ${version} (återställning)` : "Återställning";
+  if (version) return `Version ${version}`;
   return "Ändring";
 }
 
@@ -68,14 +71,17 @@ export function VersionsTab() {
     try {
       const file = await readFile(CONTENT_PATH, revision.sha);
       if (!file) throw new Error("Versionen finns inte längre.");
-      const current = await readFile(VERSION_PATH);
+      // The version number is read at the branch's newest commit, and the restore only lands on that same commit.
+      const head = await headSha();
+      const current = await readFile(VERSION_PATH, head);
       const version = ((current ? (JSON.parse(current.text) as { version?: number }).version : 0) ?? 0) + 1;
       await commitFiles(
         [
           { path: CONTENT_PATH, text: file.text },
           { path: VERSION_PATH, text: JSON.stringify({ version, publishedAt: new Date().toISOString() }, null, 2) + "\n" },
         ],
-        `Återställ ${revision.label.toLowerCase()} från ${formatDateTime(revision.date)} (version ${version})`
+        `Återställ ${revision.label.toLowerCase()} från ${formatDateTime(revision.date)} (version ${version})`,
+        head
       );
       await store.discard();
       toast.success(`${revision.label} är återställd. Hemsidan uppdateras inom ett par minuter.`);

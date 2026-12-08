@@ -1,53 +1,59 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { Card } from "../ui/Card";
 import { useDraft } from "@/contexts/admin/AdminDataContext";
-import { doneFromContent, itemForSave, loadOnboarding, onboardingItems, saveOnboarding, type OnboardingState } from "@/lib/admin/onboarding";
+import {
+  completeOnboarding,
+  doneFromContent,
+  itemForSave,
+  onboardingItemsFor,
+  onboardingSnapshot,
+  readOnboarding,
+  recordOnboardingDone,
+  subscribeOnboarding,
+} from "@/lib/admin/onboarding";
 
-/** "Kom igång": shown from the first login until every item is done, then never again. */
-export function Onboarding() {
-  const { draft, store } = useDraft();
-  const [state, setState] = useState<OnboardingState | null>(null);
-  const conversations = 0;
-
-  useEffect(() => {
-    void loadOnboarding().then(setState);
-  }, []);
-
-  // Saves tick items off as they happen.
+/**
+ * Ticks checklist items off as the saves happen, wherever in the panel they happen (colours and texts are changed
+ * under Hemsidan, not on the Dashboard). Mounted once for the whole panel; renders nothing.
+ */
+export function OnboardingTracker() {
+  const { store } = useDraft();
   useEffect(
     () =>
       store.onSaved((entry) => {
+        if (readOnboarding().completed) return;
         const item = itemForSave(entry, store.getState().draft);
-        if (!item) return;
-        setState((current) => {
-          if (!current || current.done.includes(item)) return current;
-          const next = { ...current, done: [...current.done, item] };
-          void saveOnboarding(next);
-          return next;
-        });
+        if (item) recordOnboardingDone(item);
       }),
     [store]
   );
+  return null;
+}
 
+/** "Kom igång": shown from the first login until every item is done, then never again. */
+export function Onboarding() {
+  const { draft, status } = useDraft();
+  const state = useSyncExternalStore(subscribeOnboarding, onboardingSnapshot, () => null);
+  const conversations = 0;
+
+  const items = useMemo(() => onboardingItemsFor(draft), [draft]);
   const done = useMemo(() => new Set([...(state?.done ?? []), ...doneFromContent(draft, conversations)]), [state, draft, conversations]);
-  const allDone = onboardingItems.every((item) => done.has(item.id));
+  const ready = status === "ready" && !!draft;
+  const allDone = ready && items.every((item) => done.has(item.id));
 
   useEffect(() => {
-    if (state && allDone && !state.completed) {
-      const next = { ...state, done: Array.from(done), completed: true };
-      setState(next);
-      void saveOnboarding(next);
-    }
+    if (state && allDone && !state.completed) completeOnboarding(Array.from(done));
   }, [allDone, state, done]);
 
-  if (!state || state.completed || allDone) return null;
-  const count = onboardingItems.filter((item) => done.has(item.id)).length;
+  // Until the content has loaded it is not known what is done, so nothing is claimed.
+  if (!ready || !state || state.completed || allDone) return null;
+  const count = items.filter((item) => done.has(item.id)).length;
 
-  const remaining = onboardingItems.filter((item) => !done.has(item.id));
+  const remaining = items.filter((item) => !done.has(item.id));
 
   return (
     <Card className="mb-6">
@@ -55,11 +61,11 @@ export function Onboarding() {
         <div>
           <h2 className="text-[16px] font-semibold text-admin-ink">Kom igång</h2>
           <p className="mt-0.5 text-[13px] text-admin-muted">
-            {count} av {onboardingItems.length} klara · listan försvinner när allt är gjort
+            {count} av {items.length} klara · listan försvinner när allt är gjort
           </p>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-admin/10 sm:w-48" aria-hidden="true">
-          <div className="h-full rounded-full bg-admin transition-[width] duration-500" style={{ width: `${(count / onboardingItems.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-admin transition-[width] duration-500" style={{ width: `${(count / items.length) * 100}%` }} />
         </div>
       </div>
       {/* Only what is left; done items drop off the list. */}
