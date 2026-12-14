@@ -31,9 +31,24 @@ export function setToken(token: string | null) {
 }
 
 export class GitHubError extends Error {
-  constructor(message: string, public status: number) {
+  /** GitHub's own explanation, when it gave one (shown with a refusal so the cause can be found). */
+  constructor(message: string, public status: number, public reason = "") {
     super(message);
   }
+}
+
+/** What kind of key this is, from its prefix: the fix for a key that may not save depends on it. */
+function keyKind(token: string | null): string {
+  if (!token) return "";
+  if (token.startsWith("github_pat_")) return " Nyckeln är en fine-grained-nyckel (börjar med github_pat_).";
+  if (token.startsWith("ghp_"))
+    return " Nyckeln är en klassisk nyckel (börjar med ghp_). Den behöver behörigheten repo, eller så byter ni till en fine-grained-nyckel.";
+  return " Nyckeln är inte en vanlig GitHub-nyckel (den börjar inte med github_pat_ eller ghp_).";
+}
+
+/** The message for a refused save: what the key needs, what kind of key it is and what GitHub said. */
+function cannotWrite(token: string | null, reason: string): string {
+  return `${CANNOT_WRITE_MESSAGE}${keyKind(token)}${reason ? ` GitHub svarade: "${reason}".` : ""}`;
 }
 
 /** The key reaches the site (a public repository can be read with any key) but may not save to it. */
@@ -76,13 +91,12 @@ export async function gh<T = any>(path: string, init: RequestInit = {}, token = 
     throw new GitHubError("Ingen kontakt med GitHub. Kontrollera internetanslutningen.", 0);
   }
   if (!response.ok) {
+    const reason = await response.json().then((body: { message?: string }) => String(body?.message || "").slice(0, 200), () => "");
     // GitHub answers 403 both to a key without write access and to too many calls; its message tells them apart.
-    if (response.status === 403 || response.status === 429) {
-      const reason = await response.json().then((body: { message?: string }) => body?.message || "", () => "");
-      if (response.status === 429 || response.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(reason))
-        throw new GitHubError(RATE_LIMIT_MESSAGE, 429);
-    }
-    throw new GitHubError(swedish(response.status, "Något gick fel hos GitHub. Försök igen."), response.status);
+    if (response.status === 429 || (response.status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(reason))))
+      throw new GitHubError(RATE_LIMIT_MESSAGE, 429, reason);
+    if (response.status === 403) throw new GitHubError(cannotWrite(token, reason), 403, reason);
+    throw new GitHubError(swedish(response.status, "Något gick fel hos GitHub. Försök igen."), response.status, reason);
   }
   return (response.status === 204 ? null : await response.json()) as T;
 }
@@ -103,7 +117,8 @@ export async function verifyToken(token: string): Promise<string> {
   // repository can still read it when it is public. Making an empty blob is a write that changes nothing on the site.
   await gh(`${repoPath()}/git/blobs`, { method: "POST", body: JSON.stringify({ content: "", encoding: "utf-8" }) }, token).catch(
     (error) => {
-      if (error instanceof GitHubError && (error.status === 403 || error.status === 404)) throw new GitHubError(CANNOT_WRITE_MESSAGE, 403);
+      if (error instanceof GitHubError && (error.status === 403 || error.status === 404))
+        throw new GitHubError(cannotWrite(token, error.reason), 403, error.reason);
       throw error;
     }
   );

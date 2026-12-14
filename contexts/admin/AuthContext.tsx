@@ -62,9 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (generation.current !== started) return;
       // A key that may read but not save: stay in the panel (the unpublished changes are here) and say what is missing.
-      if (error instanceof GitHubError && error.message === CANNOT_WRITE_MESSAGE) {
+      if (error instanceof GitHubError && error.message.startsWith(CANNOT_WRITE_MESSAGE)) {
         setProfile((current) => current ?? { id: "github", email: "", role: "admin", fullName: "Admin" });
-        setConnectionProblem(CANNOT_WRITE_MESSAGE);
+        setConnectionProblem(error.message);
         setStatus("signed-in");
         return;
       }
