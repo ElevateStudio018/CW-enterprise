@@ -4,9 +4,9 @@ name: Deploy site to GitHub Pages
 # every push, including the commits the admin panel makes when content is published.
 #
 # Where the site is served from is a repository variable (Settings → Secrets and variables → Actions → Variables):
-#   default (no variable) → the preview elevatestudio018.github.io/CW-enterprise, where the admin panel works too
-#   SITE_DOMAIN = cwenterprise.se → that domain at the root, with the CNAME file GitHub Pages needs (set it at launch,
-#   once the domain's DNS points to GitHub Pages; see LANSERING.md)
+#   default (no variable) → cwenterprise.se at the root, with the CNAME file GitHub Pages needs (live since the
+#   domain's DNS points to GitHub Pages; see LANSERING.md)
+#   SITE_DOMAIN = another domain → that domain instead
 on:
   push:
     branches: [main, claude/ny-webbplats]
@@ -23,7 +23,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      SITE_DOMAIN: ${{ vars.SITE_DOMAIN || '' }}
+      SITE_DOMAIN: ${{ vars.SITE_DOMAIN || 'cwenterprise.se' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
