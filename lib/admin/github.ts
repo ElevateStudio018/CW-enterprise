@@ -36,9 +36,15 @@ export class GitHubError extends Error {
   }
 }
 
+/** The key reaches the site (a public repository can be read with any key) but may not save to it. */
+export const CANNOT_WRITE_MESSAGE = `Nyckeln får läsa men inte spara ändringar på hemsidan. Den behöver tillgång till repot ${
+  repository.split("/")[1] || "för hemsidan"
+} med Contents: Read and write (under Repository access i nyckelns inställningar på GitHub).`;
+const RATE_LIMIT_MESSAGE = "GitHub har tillfälligt stoppat för många anrop. Vänta några minuter och försök igen.";
+
 function swedish(status: number, fallback: string): string {
   if (status === 401) return "Inloggningsnyckeln fungerar inte längre. Logga in igen.";
-  if (status === 403) return "Nyckeln får inte ändra hemsidan, eller så har GitHub tillfälligt stoppat för många anrop.";
+  if (status === 403) return CANNOT_WRITE_MESSAGE;
   if (status === 404) return "Hittade inte hemsidans innehåll. Kontrollera att nyckeln gäller rätt hemsida.";
   if (status === 409) return "Någon annan publicerade samtidigt. Ladda om och försök igen.";
   return fallback;
@@ -69,7 +75,15 @@ export async function gh<T = any>(path: string, init: RequestInit = {}, token = 
   } catch {
     throw new GitHubError("Ingen kontakt med GitHub. Kontrollera internetanslutningen.", 0);
   }
-  if (!response.ok) throw new GitHubError(swedish(response.status, "Något gick fel hos GitHub. Försök igen."), response.status);
+  if (!response.ok) {
+    // GitHub answers 403 both to a key without write access and to too many calls; its message tells them apart.
+    if (response.status === 403 || response.status === 429) {
+      const reason = await response.json().then((body: { message?: string }) => body?.message || "", () => "");
+      if (response.status === 429 || response.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(reason))
+        throw new GitHubError(RATE_LIMIT_MESSAGE, 429);
+    }
+    throw new GitHubError(swedish(response.status, "Något gick fel hos GitHub. Försök igen."), response.status);
+  }
   return (response.status === 204 ? null : await response.json()) as T;
 }
 
@@ -85,6 +99,14 @@ export async function verifyToken(token: string): Promise<string> {
   // A public repository answers without a valid key too, but then without permissions.
   if (!repo.permissions) throw new GitHubError("Nyckeln stämmer inte. Kontrollera att du klistrat in hela nyckeln.", 401);
   if (!repo.permissions.push) throw new GitHubError("Nyckeln får läsa men inte ändra hemsidan.", 403);
+  // The answer above is the account's role, not what this key may do: a fine-grained key that does not include this
+  // repository can still read it when it is public. Making an empty blob is a write that changes nothing on the site.
+  await gh(`${repoPath()}/git/blobs`, { method: "POST", body: JSON.stringify({ content: "", encoding: "utf-8" }) }, token).catch(
+    (error) => {
+      if (error instanceof GitHubError && (error.status === 403 || error.status === 404)) throw new GitHubError(CANNOT_WRITE_MESSAGE, 403);
+      throw error;
+    }
+  );
   try {
     const user = await gh<{ login: string; name: string | null }>("/user", {}, token);
     return user.name || user.login;

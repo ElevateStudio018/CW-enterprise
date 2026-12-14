@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cleanKey, getToken, GitHubError, setToken, verifyToken } from "@/lib/admin/github";
+import { CANNOT_WRITE_MESSAGE, cleanKey, getToken, GitHubError, setToken, verifyToken } from "@/lib/admin/github";
 
 export interface Profile {
   id: string;
@@ -61,6 +61,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus("signed-in");
     } catch (error) {
       if (generation.current !== started) return;
+      // A key that may read but not save: stay in the panel (the unpublished changes are here) and say what is missing.
+      if (error instanceof GitHubError && error.message === CANNOT_WRITE_MESSAGE) {
+        setProfile((current) => current ?? { id: "github", email: "", role: "admin", fullName: "Admin" });
+        setConnectionProblem(CANNOT_WRITE_MESSAGE);
+        setStatus("signed-in");
+        return;
+      }
       if (isBadKey(error)) {
         setToken(null);
         setProfile(null);
