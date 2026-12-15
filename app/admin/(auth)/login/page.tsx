@@ -7,6 +7,7 @@ import { AdminButton } from "@/components/admin/ui/Button";
 import { TextField } from "@/components/admin/ui/Field";
 import { useAuth } from "@/contexts/admin/AuthContext";
 import { cleanKey } from "@/lib/admin/github";
+import { isToken, tokenFromPassword } from "@/lib/admin/password";
 
 /** Where to go after logging in: only a page inside the admin, never a path that climbs out of it. */
 function safeDestination(next: string | null): string {
@@ -70,12 +71,13 @@ function LoginForm() {
     event.preventDefault();
     setError("");
     if (!cleanKey(key)) {
-      setError("Fyll i din inloggningsnyckel.");
+      setError("Fyll i ditt lösenord.");
       return;
     }
     setBusy(true);
     try {
-      await signIn(key);
+      // A GitHub key signs in directly; anything else is a password, which unlocks the key.
+      await signIn(isToken(key) ? key : await tokenFromPassword(key));
     } catch (problem) {
       setError(problem instanceof Error && problem.message ? problem.message : "Det gick inte att logga in. Försök igen.");
       setBusy(false);
@@ -86,12 +88,12 @@ function LoginForm() {
     <AuthCard title="Logga in" intro="Välkommen till hemsidans adminpanel.">
       <form onSubmit={handleLogin} noValidate className="space-y-4">
         <TextField
-          label="Inloggningsnyckel"
+          label="Lösenord"
           type="password"
           autoComplete="current-password"
           value={key}
           onChange={setKey}
-          hint="Nyckeln du fått av Elevate Studio. Spara den i din lösenordshanterare."
+          hint="Lösenordet du fått av Elevate Studio. Inloggningsnyckeln fungerar också."
           data-autofocus
         />
         {error && (
@@ -103,7 +105,7 @@ function LoginForm() {
           Logga in
         </AdminButton>
       </form>
-      <p className="mt-4 text-center text-[13px] text-admin-muted">Har du tappat nyckeln? Hör av dig till Elevate Studio så får du en ny.</p>
+      <p className="mt-4 text-center text-[13px] text-admin-muted">Glömt lösenordet? Hör av dig till Elevate Studio så får du ett nytt.</p>
     </AuthCard>
   );
 }

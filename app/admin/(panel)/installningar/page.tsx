@@ -8,11 +8,13 @@ import { Tabs } from "@/components/admin/ui/Tabs";
 import { CompanyTab } from "@/components/admin/settings/CompanyTab";
 import { SiteTab } from "@/components/admin/settings/SiteTab";
 import { VersionsTab } from "@/components/admin/settings/VersionsTab";
+import { PasswordTab } from "@/components/admin/settings/PasswordTab";
 
 const tabs = [
   { id: "foretag", label: "Företagsuppgifter" },
   { id: "hemsida", label: "Hemsidan" },
   { id: "versioner", label: "Versionshistorik" },
+  { id: "losenord", label: "Lösenord" },
 ];
 
 function Settings() {
@@ -24,7 +26,7 @@ function Settings() {
 
   return (
     <>
-      <PageHeader title="Inställningar" description="Företagsuppgifter, hemsidans inställningar och tidigare versioner." />
+      <PageHeader title="Inställningar" description="Företagsuppgifter, hemsidans inställningar, tidigare versioner och lösenord." />
       {(tab === "foretag" || tab === "hemsida") && <PublishBar />}
       <div className="mb-6">
         <Tabs label="Inställningar" items={tabs} active={tab} onChange={(id) => router.replace(`${pathname}?flik=${id}`, { scroll: false })} />
@@ -33,6 +35,7 @@ function Settings() {
         {tab === "foretag" && <CompanyTab />}
         {tab === "hemsida" && <SiteTab />}
         {tab === "versioner" && <VersionsTab />}
+        {tab === "losenord" && <PasswordTab />}
       </div>
     </>
   );
