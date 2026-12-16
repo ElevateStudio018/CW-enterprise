@@ -423,23 +423,28 @@
         },
         "icon": "Building2",
         "image": {
-          "src": "/photos/fjall-vidd.webp",
+          "src": "/photos/uploads/3bd1bfaa-0378-439f-92d2-1624f1fff7c9/1536.webp",
           "variants": [
             {
               "width": 480,
-              "src": "/photos/fjall-vidd-480.webp"
+              "src": "/photos/uploads/3bd1bfaa-0378-439f-92d2-1624f1fff7c9/480.webp"
             },
             {
               "width": 800,
-              "src": "/photos/fjall-vidd-800.webp"
+              "src": "/photos/uploads/3bd1bfaa-0378-439f-92d2-1624f1fff7c9/800.webp"
             },
             {
-              "width": 877,
-              "src": "/photos/fjall-vidd.webp"
+              "width": 1200,
+              "src": "/photos/uploads/3bd1bfaa-0378-439f-92d2-1624f1fff7c9/1200.webp"
+            },
+            {
+              "width": 1536,
+              "src": "/photos/uploads/3bd1bfaa-0378-439f-92d2-1624f1fff7c9/1536.webp"
             }
           ],
-          "alt": "Fjällvidd med blånande berg i fjärran",
-          "focus": "50% 50%"
+          "alt": "Finansiella och teknisk förvaltningen",
+          "focus": "50% 50%",
+          "imageId": "3bd1bfaa-0378-439f-92d2-1624f1fff7c9"
         },
         "seo": {
           "title": "Förvaltning – CWE Fastighetsförvaltning",
