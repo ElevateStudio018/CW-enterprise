@@ -400,8 +400,26 @@
           "href": "/"
         },
         "gallery": {
-          "order": [],
-          "items": {}
+          "order": [
+            "bild"
+          ],
+          "items": {
+            "bild": {
+              "image": {
+                "src": "/photos/uploads/43940941-9602-4f57-889a-23712e114cdc/320.webp",
+                "variants": [
+                  {
+                    "width": 320,
+                    "src": "/photos/uploads/43940941-9602-4f57-889a-23712e114cdc/320.webp"
+                  }
+                ],
+                "alt": "CWE Fastighetsförvaltning logotyp",
+                "focus": "50% 50%",
+                "imageId": "43940941-9602-4f57-889a-23712e114cdc"
+              },
+              "caption": ""
+            }
+          }
         },
         "icon": "Building2",
         "image": {
