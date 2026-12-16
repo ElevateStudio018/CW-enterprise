@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "id": "43940941-9602-4f57-889a-23712e114cdc",
+    "storage_path": "43940941-9602-4f57-889a-23712e114cdc",
+    "usage_key": "favicon",
+    "file_name": "320x320.jpg",
+    "alt_text": "",
+    "focal_point": {
+      "x": 50,
+      "y": 50
+    },
+    "width": 320,
+    "height": 320,
+    "variants": [
+      {
+        "width": 320,
+        "path": "43940941-9602-4f57-889a-23712e114cdc/320.webp"
+      }
+    ],
+    "byte_size": 4554,
+    "created_at": "2026-12-16T08:30:58.440Z"
+  }
+]
