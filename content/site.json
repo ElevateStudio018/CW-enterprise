@@ -972,6 +972,7 @@
           "order": [
             "bild",
             "s2",
+            "bild-overst",
             "s3"
           ],
           "items": {
@@ -1029,7 +1030,7 @@
             },
             "s3": {
               "type": "map",
-              "hidden": false,
+              "hidden": true,
               "anchor": "",
               "label": "",
               "eyebrow": "Hitta hit",
@@ -1037,6 +1038,40 @@
               "addressPrefix": "",
               "linkLabel": "Öppna i Google Maps",
               "zoom": 12
+            },
+            "bild-overst": {
+              "type": "pageHero",
+              "hidden": false,
+              "anchor": "",
+              "label": "",
+              "eyebrow": "",
+              "heading": "",
+              "text": "",
+              "button": {
+                "label": "",
+                "href": "#offert"
+              },
+              "image": {
+                "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/1024.webp",
+                "variants": [
+                  {
+                    "width": 480,
+                    "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/480.webp"
+                  },
+                  {
+                    "width": 800,
+                    "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/800.webp"
+                  },
+                  {
+                    "width": 1024,
+                    "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/1024.webp"
+                  }
+                ],
+                "alt": "CW Enterprise logotyp",
+                "focus": "50% 50%",
+                "imageId": "ed0e327d-846c-4e08-b1c0-252c0a40e377"
+              },
+              "size": "tall"
             }
           }
         }
