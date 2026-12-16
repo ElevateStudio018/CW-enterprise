@@ -46,9 +46,24 @@
     "siteUrl": "https://cwenterprise.se",
     "language": "sv",
     "favicon": {
-      "src": "/icon.png",
-      "variants": [],
-      "alt": ""
+      "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/1024.webp",
+      "variants": [
+        {
+          "width": 480,
+          "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/480.webp"
+        },
+        {
+          "width": 800,
+          "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/800.webp"
+        },
+        {
+          "width": 1024,
+          "src": "/photos/uploads/ed0e327d-846c-4e08-b1c0-252c0a40e377/1024.webp"
+        }
+      ],
+      "alt": "CW Enterprise logotyp",
+      "focus": "50% 50%",
+      "imageId": "ed0e327d-846c-4e08-b1c0-252c0a40e377"
     },
     "logo": {
       "kind": "wordmark"
