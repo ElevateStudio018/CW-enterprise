@@ -449,8 +449,8 @@
       "byggtjanster": {
         "slug": "byggtjanster",
         "name": "Byggtjänster",
-        "shortDescription": "Via helägda Västkust Bygg & Montage AB tillhandahåller vi byggtjänster, från idé till färdigt projekt.",
-        "lead": "Via helägda Västkust Bygg & Montage AB tillhandahåller vi byggtjänster. Vi är med er hela vägen, från idé till färdigt projekt.",
+        "shortDescription": "Västkust Bygg & Montage AB tillhandahåller byggtjänster, från idé till färdigt projekt.",
+        "lead": "Västkust Bygg & Montage AB tillhandahåller byggtjänster. Vi är med er hela vägen, från idé till färdigt projekt.",
         "description": [
           "Vi erbjuder en helhetslösning där kompetens, noggrannhet och tydlighet är viktiga faktorer för oss. Vår erfarenhet och expertis inom byggbranschen gör oss till det optimala valet för ditt projekt.",
           "Västkust Bygg & Montage AB nås på 076-882 03 33 och info@vastkustbygg.se, måndag–fredag 08.00–17.00."
@@ -500,26 +500,24 @@
             },
             "g2": {
               "image": {
-                "src": "/photos/kok-a.webp",
+                "src": "/photos/uploads/f94a3f9b-b6ab-4d4d-8ae7-868f2d6d370d/1024.webp",
                 "variants": [
                   {
                     "width": 480,
-                    "src": "/photos/kok-a-480.webp"
+                    "src": "/photos/uploads/f94a3f9b-b6ab-4d4d-8ae7-868f2d6d370d/480.webp"
                   },
                   {
                     "width": 800,
-                    "src": "/photos/kok-a-800.webp"
+                    "src": "/photos/uploads/f94a3f9b-b6ab-4d4d-8ae7-868f2d6d370d/800.webp"
                   },
                   {
-                    "width": 1200,
-                    "src": "/photos/kok-a-1200.webp"
-                  },
-                  {
-                    "width": 1800,
-                    "src": "/photos/kok-a.webp"
+                    "width": 1024,
+                    "src": "/photos/uploads/f94a3f9b-b6ab-4d4d-8ae7-868f2d6d370d/1024.webp"
                   }
                 ],
-                "alt": "Nytt kök med ljusa trästommar och massiv bänkskiva"
+                "alt": "Nyrenoverat kök med gröna luckor, guld färgade luckhandtag och bänkskiva i Carrera marmor",
+                "focus": "50% 50%",
+                "imageId": "f94a3f9b-b6ab-4d4d-8ae7-868f2d6d370d"
               },
               "caption": "Kök"
             },
@@ -567,26 +565,24 @@
             },
             "g5": {
               "image": {
-                "src": "/photos/kok-b.webp",
+                "src": "/photos/uploads/b9fa75fd-263d-4706-a8da-4c258f7fe7a4/1024.webp",
                 "variants": [
                   {
                     "width": 480,
-                    "src": "/photos/kok-b-480.webp"
+                    "src": "/photos/uploads/b9fa75fd-263d-4706-a8da-4c258f7fe7a4/480.webp"
                   },
                   {
                     "width": 800,
-                    "src": "/photos/kok-b-800.webp"
+                    "src": "/photos/uploads/b9fa75fd-263d-4706-a8da-4c258f7fe7a4/800.webp"
                   },
                   {
-                    "width": 1200,
-                    "src": "/photos/kok-b-1200.webp"
-                  },
-                  {
-                    "width": 1800,
-                    "src": "/photos/kok-b.webp"
+                    "width": 1024,
+                    "src": "/photos/uploads/b9fa75fd-263d-4706-a8da-4c258f7fe7a4/1024.webp"
                   }
                 ],
-                "alt": "Det nya köket med fönster och spotlightskena"
+                "alt": "Nyrenoverat kök med gröna luckor, guldfärgade handtag och bänkskiva i Carrera marmor",
+                "focus": "50% 50%",
+                "imageId": "b9fa75fd-263d-4706-a8da-4c258f7fe7a4"
               },
               "caption": "Kök"
             },
@@ -615,31 +611,28 @@
         },
         "icon": "Hammer",
         "image": {
-          "src": "/photos/kok-a.webp",
+          "src": "/photos/uploads/79470f26-3479-4db9-a993-340b4ab85c55/1024.webp",
           "variants": [
             {
               "width": 480,
-              "src": "/photos/kok-a-480.webp"
+              "src": "/photos/uploads/79470f26-3479-4db9-a993-340b4ab85c55/480.webp"
             },
             {
               "width": 800,
-              "src": "/photos/kok-a-800.webp"
+              "src": "/photos/uploads/79470f26-3479-4db9-a993-340b4ab85c55/800.webp"
             },
             {
-              "width": 1200,
-              "src": "/photos/kok-a-1200.webp"
-            },
-            {
-              "width": 1800,
-              "src": "/photos/kok-a.webp"
+              "width": 1024,
+              "src": "/photos/uploads/79470f26-3479-4db9-a993-340b4ab85c55/1024.webp"
             }
           ],
-          "alt": "Nytt kök byggt av Västkust Bygg & Montage",
-          "focus": "50% 60%"
+          "alt": "Nyrenoverat kök, köksö gröna luckor, guld färgade handtag och bänkskiva i Carrera marmor",
+          "focus": "50% 50%",
+          "imageId": "79470f26-3479-4db9-a993-340b4ab85c55"
         },
         "seo": {
           "title": "Byggtjänster via Västkust Bygg & Montage AB",
-          "description": "Byggtjänster via helägda Västkust Bygg & Montage AB: nybyggnation, renovering, badrum, kök och kontor. Från idé till färdigt projekt."
+          "description": "Byggtjänster via Västkust Bygg & Montage AB: nybyggnation, renovering, badrum, kök och kontor. Från idé till färdigt projekt."
         }
       }
     }
