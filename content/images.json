@@ -1,5 +1,34 @@
 [
   {
+    "id": "56d61cb8-258c-4c0e-8cad-c64dad46ab4e",
+    "storage_path": "56d61cb8-258c-4c0e-8cad-c64dad46ab4e",
+    "usage_key": "logo",
+    "file_name": "CW Enterprise AB logotyp ny.png",
+    "alt_text": "CW Enterprise AB logotyp",
+    "focal_point": {
+      "x": 50,
+      "y": 50
+    },
+    "width": 1024,
+    "height": 1024,
+    "variants": [
+      {
+        "width": 480,
+        "path": "56d61cb8-258c-4c0e-8cad-c64dad46ab4e/480.webp"
+      },
+      {
+        "width": 800,
+        "path": "56d61cb8-258c-4c0e-8cad-c64dad46ab4e/800.webp"
+      },
+      {
+        "width": 1024,
+        "path": "56d61cb8-258c-4c0e-8cad-c64dad46ab4e/1024.webp"
+      }
+    ],
+    "byte_size": 41438,
+    "created_at": "2026-12-18T11:51:27.853Z"
+  },
+  {
     "id": "3bd1bfaa-0378-439f-92d2-1624f1fff7c9",
     "storage_path": "3bd1bfaa-0378-439f-92d2-1624f1fff7c9",
     "usage_key": "hero",
