@@ -642,6 +642,13 @@ export const rootCollections = {
       },
       { key: "icon", label: "Symbol", kind: "icon", hint: "Visas i menyn och på korten." },
       { key: "image", label: "Bild", kind: "image", imageUsage: "hero" },
+      {
+        key: "logo",
+        label: "Egen logga",
+        kind: "optionalImage",
+        imageUsage: "logo",
+        hint: "T.ex. loggan för den här delen av företaget. Visas hel på tjänstens kort och högst upp på tjänstens sida. En PNG med genomskinlig bakgrund blir snyggast.",
+      },
       { key: "seo", label: "Så visas sidan på Google", kind: "seo", fields: seoFields },
     ],
   },

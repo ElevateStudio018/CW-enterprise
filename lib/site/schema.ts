@@ -217,6 +217,8 @@ export const serviceSchema = z.object({
   gallery: collectionSchema(captionedImageSchema, 12),
   icon: contentIconSchema,
   image: imageSchema,
+  /** The service's own logo (e.g. for a part of the company), shown whole on its card and at the top of its page. */
+  logo: imageSchema.nullish(),
   seo: seoSchema,
 });
 export type Service = z.infer<typeof serviceSchema>;

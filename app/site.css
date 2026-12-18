@@ -140,6 +140,11 @@
 .vk .tile-go { position: absolute; z-index: 2; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--ink); transform: rotate(-45deg); transition: background .2s, color .2s; }
 .vk .tile-go .ic { width: 18px; height: 18px; }
 .vk .tile > a:hover .tile-go { background: var(--blue); color: #fff; }
+.vk .svc-logo { display: inline-flex; align-items: center; justify-content: center; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 6px 18px rgba(10, 12, 16, .18); }
+.vk .svc-logo img { display: block; width: auto; max-width: 100%; height: 100%; object-fit: contain; }
+.vk .svc-logo--tile { position: absolute; z-index: 2; top: 16px; left: 16px; height: 56px; max-width: calc(100% - 88px); }
+.vk .svc-logo--tile img { position: static; transform: none !important; }
+.vk .svc-logo--hero { height: 72px; max-width: min(320px, 100%); margin-bottom: 18px; }
 .vk .tile-text { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 24px; }
 .vk .tile-text b { display: block; font-size: 22px; letter-spacing: -.015em; margin-bottom: 6px; }
 .vk .tile-text span { display: block; font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, .85); }

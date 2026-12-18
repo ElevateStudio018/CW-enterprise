@@ -2,9 +2,20 @@ import Link from "next/link";
 import { Icon } from "../Icon";
 import { Btn, MoreLink, SecHead } from "../vk/parts";
 import { list } from "@/lib/site/collection.ts";
-import { focusStyle, imageProps } from "@/lib/site/images.ts";
+import { focusStyle, imageProps, withBasePath } from "@/lib/site/images.ts";
 import type { Service } from "@/lib/site/schema.ts";
 import type { SectionProps } from "./types";
+
+/** A service's own logo on a white plate, shown whole; nothing when the service has none. */
+export function ServiceLogo({ service, className = "" }: { service: Service; className?: string }) {
+  if (!service.logo) return null;
+  return (
+    <span className={`svc-logo ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={withBasePath(service.logo.src)} alt={service.logo.alt || service.name} loading="lazy" />
+    </span>
+  );
+}
 
 /** A service as a photo tile: its name and short text at the bottom, a round arrow in the corner. */
 export function ServiceTile({ service }: { service: Service }) {
@@ -13,6 +24,7 @@ export function ServiceTile({ service }: { service: Service }) {
       <Link href={`/tjanster/${service.slug}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img {...imageProps(service.image, "(min-width: 960px) 33vw, 100vw")} alt={service.image.alt} style={focusStyle(service.image)} loading="lazy" />
+        <ServiceLogo service={service} className="svc-logo--tile" />
         <span className="tile-go">
           <Icon name="ArrowRight" className="ic" />
         </span>

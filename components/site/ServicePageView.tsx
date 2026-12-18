@@ -1,7 +1,7 @@
 import { Icon } from "@/components/Icon";
 import { JsonLd } from "./JsonLd";
 import { HeroCrumbs } from "../sections/PageHeroSection";
-import { ServiceTile } from "../sections/ServicesSection";
+import { ServiceLogo, ServiceTile } from "../sections/ServicesSection";
 import { Gallery } from "../sections/GallerySection";
 import { Reviews } from "../sections/TestimonialsSection";
 import { Btn, CallBtn, Eyebrow, MoreLink, SecHead } from "../vk/parts";
@@ -62,6 +62,7 @@ export function ServicePageView({ site, service }: { site: SiteData; service: Se
               { label: service.name },
             ]}
           />
+          <ServiceLogo service={service} className="svc-logo--hero" />
           <Eyebrow text={texts.eyebrow} />
           <h1>{service.name}</h1>
           <p className="hero-lead">{service.shortDescription}</p>
