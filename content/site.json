@@ -46,46 +46,46 @@
     "siteUrl": "https://cwenterprise.se",
     "language": "sv",
     "favicon": {
-      "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/1024.webp",
+      "src": "/photos/uploads/bcbf95e3-87f2-4b03-86fe-d804518becd1/1024.webp",
       "variants": [
         {
           "width": 480,
-          "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/480.webp"
+          "src": "/photos/uploads/bcbf95e3-87f2-4b03-86fe-d804518becd1/480.webp"
         },
         {
           "width": 800,
-          "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/800.webp"
+          "src": "/photos/uploads/bcbf95e3-87f2-4b03-86fe-d804518becd1/800.webp"
         },
         {
           "width": 1024,
-          "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/1024.webp"
+          "src": "/photos/uploads/bcbf95e3-87f2-4b03-86fe-d804518becd1/1024.webp"
         }
       ],
-      "alt": "CW Enterprise AB logotyp",
+      "alt": "",
       "focus": "50% 50%",
-      "imageId": "56d61cb8-258c-4c0e-8cad-c64dad46ab4e"
+      "imageId": "bcbf95e3-87f2-4b03-86fe-d804518becd1"
     },
     "logo": {
       "kind": "image",
       "image": {
-        "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/1024.webp",
+        "src": "/photos/uploads/bea1959d-d28c-49ed-908e-deadf3565e45/819.webp",
         "variants": [
           {
             "width": 480,
-            "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/480.webp"
+            "src": "/photos/uploads/bea1959d-d28c-49ed-908e-deadf3565e45/480.webp"
           },
           {
             "width": 800,
-            "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/800.webp"
+            "src": "/photos/uploads/bea1959d-d28c-49ed-908e-deadf3565e45/800.webp"
           },
           {
-            "width": 1024,
-            "src": "/photos/uploads/56d61cb8-258c-4c0e-8cad-c64dad46ab4e/1024.webp"
+            "width": 819,
+            "src": "/photos/uploads/bea1959d-d28c-49ed-908e-deadf3565e45/819.webp"
           }
         ],
-        "alt": "CW Enterprise AB logotyp",
+        "alt": "CW Enterprise AB logotyp orange",
         "focus": "50% 50%",
-        "imageId": "56d61cb8-258c-4c0e-8cad-c64dad46ab4e"
+        "imageId": "bea1959d-d28c-49ed-908e-deadf3565e45"
       }
     },
     "analyticsId": "",
